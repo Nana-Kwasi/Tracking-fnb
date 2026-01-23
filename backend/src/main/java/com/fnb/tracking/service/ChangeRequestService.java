@@ -50,7 +50,7 @@ public class ChangeRequestService {
         return "CH" + String.format("%06d", randomDigits);
     }
     
-    public ChangeRequestDTO createChangeRequest(ChangeRequestDTO dto, Long userId) {
+    public ChangeRequestDTO createChangeRequest(ChangeRequestDTO dto, Long userId, String loggedByName) {
         User user = userRepository.findById(userId).orElseThrow();
         Project project = projectRepository.findById(dto.getProjectId()).orElseThrow();
         
@@ -68,6 +68,7 @@ public class ChangeRequestService {
         changeRequest.setImpactLevel(dto.getImpactLevel());
         changeRequest.setStatus("PENDING");
         changeRequest.setLoggedBy(user);
+        changeRequest.setLoggedByName(loggedByName != null ? loggedByName : user.getFNumber());
         
         changeRequest = changeRequestRepository.save(changeRequest);
         logService.logAction(userId, "CREATE_CHANGE_REQUEST", "CHANGE_REQUEST", changeRequest.getId(), 
@@ -167,6 +168,8 @@ public class ChangeRequestService {
         dto.setStatus(changeRequest.getStatus());
         dto.setLoggedBy(changeRequest.getLoggedBy().getFNumber());
         dto.setLoggedById(changeRequest.getLoggedBy().getId());
+        // Use loggedByName if available, otherwise fallback to F-number
+        dto.setLoggedByName(changeRequest.getLoggedByName() != null ? changeRequest.getLoggedByName() : changeRequest.getLoggedBy().getFNumber());
         
         // Get the F-number of the user who last updated the status
         List<StatusHistory> latestHistory = statusHistoryRepository.findLatestStatusUpdateByChangeRequestId(changeRequest.getId());

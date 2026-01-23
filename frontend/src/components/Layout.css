@@ -232,6 +232,7 @@
 .profile-dropdown {
   position: absolute;
   top: calc(100% + 10px);
+  bottom: auto;
   right: 0;
   background: white;
   border-radius: 12px;
@@ -239,6 +240,7 @@
   min-width: 200px;
   overflow: hidden;
   animation: slideDown 0.2s ease;
+  transform-origin: top;
 }
 
 @keyframes slideDown {

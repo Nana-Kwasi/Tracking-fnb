@@ -32,6 +32,9 @@ public class Project {
     @JoinColumn(name = "logged_by", nullable = false)
     private User loggedBy;
     
+    @Column(name = "logged_by_name")
+    private String loggedByName;
+    
     @Column(name = "created_at")
     private LocalDateTime createdAt;
     
@@ -91,6 +94,8 @@ public class Project {
     public void setStatus(String status) { this.status = status; }
     public User getLoggedBy() { return loggedBy; }
     public void setLoggedBy(User loggedBy) { this.loggedBy = loggedBy; }
+    public String getLoggedByName() { return loggedByName; }
+    public void setLoggedByName(String loggedByName) { this.loggedByName = loggedByName; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

@@ -237,7 +237,7 @@ const LogProject = () => {
                       <span style={{ color: '#999' }}>No files</span>
                     )}
                   </td>
-                  <td>{project.loggedBy || 'N/A'}</td>
+                  <td>{project.loggedByName || project.loggedBy || 'N/A'}</td>
                   <td>{new Date(project.createdAt).toLocaleDateString()}</td>
                 </tr>
               ))}
@@ -336,7 +336,7 @@ const LogProject = () => {
                       <span style={{ color: '#999' }}>No files</span>
                     )}
                   </td>
-                  <td>{cr.loggedBy || 'N/A'}</td>
+                  <td>{cr.loggedByName || cr.loggedBy || 'N/A'}</td>
                   <td>{new Date(cr.createdAt).toLocaleDateString()}</td>
                 </tr>
               ))}

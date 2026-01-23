@@ -42,6 +42,9 @@ public class AuthService {
     @Autowired
     private UserRepository userRepository;
     
+    @Autowired
+    private LogService logService;
+    
     @Value("${spring.application.name}")
     private String appName;
     
@@ -326,6 +329,28 @@ public class AuthService {
             response.setEmail(email);
             response.setLocation(location);
             response.setDepartment(businessCategory);
+            
+            // Log successful login
+            try {
+                Optional<User> userOpt = userRepository.findByFNumber(fNumber);
+                if (userOpt.isPresent()) {
+                    User user = userOpt.get();
+                    logService.logAction(
+                        user.getId(),
+                        "LOGIN",
+                        "USER",
+                        user.getId(),
+                        String.format("User %s (%s) logged in successfully", displayName != null ? displayName : fNumber, fNumber),
+                        null // IP address can be added if available from request
+                    );
+                    logger.info("Login action logged for user ID: {}", user.getId());
+                } else {
+                    logger.warn("User not found in database for F-Number: {}, cannot log login action", fNumber);
+                }
+            } catch (Exception e) {
+                logger.error("Failed to log login action: {}", e.getMessage(), e);
+                // Don't fail authentication if logging fails
+            }
             
             logger.info("=== 2FA VERIFICATION SUCCESS - USER AUTHENTICATED ===");
             logger.info("User authenticated: F-Number={}, Role={}, DisplayName={}, Email={}", 

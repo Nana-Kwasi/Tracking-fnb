@@ -1,6 +1,7 @@
 package com.fnb.tracking.controller;
 
 import com.fnb.tracking.dto.UserDTO;
+import com.fnb.tracking.dto.UserDetailsDTO;
 import com.fnb.tracking.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -37,5 +38,11 @@ public class UserController {
     public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
         userService.deleteUser(id);
         return ResponseEntity.ok().build();
+    }
+    
+    @GetMapping("/{id}/details")
+    public ResponseEntity<UserDetailsDTO> getUserDetails(@PathVariable Long id) {
+        UserDetailsDTO details = userService.getUserDetails(id);
+        return ResponseEntity.ok(details);
     }
 }

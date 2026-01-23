@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import api from '../services/api'
 import UserModal from '../components/UserModal'
 import './Users.css'
 
 const Users = () => {
+  const navigate = useNavigate()
   const [users, setUsers] = useState([])
   const [showModal, setShowModal] = useState(false)
   const [editingUser, setEditingUser] = useState(null)
@@ -29,6 +31,10 @@ const Users = () => {
   const handleEdit = (user) => {
     setEditingUser(user)
     setShowModal(true)
+  }
+
+  const handleView = (user) => {
+    navigate(`/users/${user.id}/details`)
   }
 
   const handleSuccess = () => {
@@ -80,12 +86,21 @@ const Users = () => {
                   </span>
                 </td>
                 <td>
-                  <button 
-                    className="action-button"
-                    onClick={() => handleEdit(user)}
-                  >
-                    Edit
-                  </button>
+                  <div className="user-actions">
+                    <button 
+                      className="action-button view-button"
+                      onClick={() => handleView(user)}
+                      title="View User Details"
+                    >
+                      View
+                    </button>
+                    <button 
+                      className="action-button"
+                      onClick={() => handleEdit(user)}
+                    >
+                      Edit
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -105,6 +120,7 @@ const Users = () => {
           onSuspend={handleSuspend}
         />
       )}
+
     </div>
   )
 }

@@ -40,7 +40,9 @@ public class ChangeRequestController {
     @PostMapping
     public ResponseEntity<ChangeRequestDTO> createChangeRequest(@RequestBody ChangeRequestDTO dto, HttpServletRequest request) {
         Long userId = getCurrentUserId(request);
-        ChangeRequestDTO created = changeRequestService.createChangeRequest(dto, userId);
+        String token = request.getHeader("Authorization").substring(7);
+        String loggedByName = jwtUtil.extractDisplayName(token);
+        ChangeRequestDTO created = changeRequestService.createChangeRequest(dto, userId, loggedByName);
         return ResponseEntity.ok(created);
     }
     

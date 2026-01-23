@@ -14,6 +14,7 @@ public class ProjectDTO {
     private String status;
     private String loggedBy;
     private Long loggedById;
+    private String loggedByName;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<AttachmentDTO> attachments;
@@ -47,6 +48,8 @@ public class ProjectDTO {
     public void setLoggedBy(String loggedBy) { this.loggedBy = loggedBy; }
     public Long getLoggedById() { return loggedById; }
     public void setLoggedById(Long loggedById) { this.loggedById = loggedById; }
+    public String getLoggedByName() { return loggedByName; }
+    public void setLoggedByName(String loggedByName) { this.loggedByName = loggedByName; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

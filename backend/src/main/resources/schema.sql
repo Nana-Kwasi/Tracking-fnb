@@ -121,3 +121,23 @@ SET change_request_id = 'CH' || LPAD(id::text, 6, '0')
 WHERE change_request_id IS NULL;
 -- Make it NOT NULL after updating existing records
 ALTER TABLE change_requests ALTER COLUMN change_request_id SET NOT NULL;
+
+-- Migration: Add logged_by_name column to projects table
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='projects' AND column_name='logged_by_name') THEN
+        ALTER TABLE projects ADD COLUMN logged_by_name VARCHAR(255);
+        -- Update existing records with user's F-number as fallback (will be updated when projects are accessed)
+        UPDATE projects p SET logged_by_name = u.f_number 
+        FROM users u WHERE p.logged_by = u.id AND p.logged_by_name IS NULL;
+    END IF;
+END $$;
+
+-- Migration: Add logged_by_name column to change_requests table
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='change_requests' AND column_name='logged_by_name') THEN
+        ALTER TABLE change_requests ADD COLUMN logged_by_name VARCHAR(255);
+        -- Update existing records with user's F-number as fallback (will be updated when change requests are accessed)
+        UPDATE change_requests cr SET logged_by_name = u.f_number 
+        FROM users u WHERE cr.logged_by = u.id AND cr.logged_by_name IS NULL;
+    END IF;
+END $$;

@@ -43,7 +43,7 @@ public class ProjectService {
         return "FNBPJ" + String.format("%06d", randomDigits);
     }
     
-    public ProjectDTO createProject(ProjectDTO dto, Long userId) {
+    public ProjectDTO createProject(ProjectDTO dto, Long userId, String loggedByName) {
         User user = userRepository.findById(userId).orElseThrow();
         
         // Check if project name already exists (case-insensitive exact match)
@@ -67,6 +67,7 @@ public class ProjectService {
         project.setPriorityLevel(Project.PriorityLevel.valueOf(dto.getPriorityLevel()));
         project.setStatus("PENDING");
         project.setLoggedBy(user);
+        project.setLoggedByName(loggedByName != null ? loggedByName : user.getFNumber());
         
         project = projectRepository.save(project);
         logService.logAction(userId, "CREATE_PROJECT", "PROJECT", project.getId(), "Created project: " + projectId, null);
@@ -225,6 +226,8 @@ public class ProjectService {
         dto.setStatus(project.getStatus());
         dto.setLoggedBy(project.getLoggedBy().getFNumber());
         dto.setLoggedById(project.getLoggedBy().getId());
+        // Use loggedByName if available, otherwise fallback to F-number
+        dto.setLoggedByName(project.getLoggedByName() != null ? project.getLoggedByName() : project.getLoggedBy().getFNumber());
         dto.setCreatedAt(project.getCreatedAt());
         dto.setUpdatedAt(project.getUpdatedAt());
         dto.setIsDeleted(project.getIsDeleted());

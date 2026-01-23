@@ -15,6 +15,7 @@ public class ChangeRequestDTO {
     private String status;
     private String loggedBy;
     private Long loggedById;
+    private String loggedByName;
     private String updatedBy;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -45,6 +46,8 @@ public class ChangeRequestDTO {
     public void setLoggedBy(String loggedBy) { this.loggedBy = loggedBy; }
     public Long getLoggedById() { return loggedById; }
     public void setLoggedById(Long loggedById) { this.loggedById = loggedById; }
+    public String getLoggedByName() { return loggedByName; }
+    public void setLoggedByName(String loggedByName) { this.loggedByName = loggedByName; }
     public String getUpdatedBy() { return updatedBy; }
     public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
     public LocalDateTime getCreatedAt() { return createdAt; }

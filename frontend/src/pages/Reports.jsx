@@ -127,7 +127,7 @@ const Reports = () => {
           p.branch || 'N/A',
           p.priorityLevel || 'N/A',
           p.status || '',
-          p.loggedBy || 'N/A',
+          p.loggedByName || p.loggedBy || 'N/A',
           p.createdAt ? new Date(p.createdAt).toLocaleDateString() : 'N/A'
         ]);
         
@@ -156,7 +156,7 @@ const Reports = () => {
           cr.requestedFeature || '',
           cr.impactLevel || 'N/A',
           cr.status || '',
-          cr.loggedBy || 'N/A',
+          cr.loggedByName || cr.loggedBy || 'N/A',
           cr.createdAt ? new Date(cr.createdAt).toLocaleDateString() : 'N/A'
         ]);
         
@@ -215,7 +215,7 @@ const Reports = () => {
             p.branch || 'N/A',
             p.priorityLevel || 'N/A',
             p.status || '',
-            p.loggedBy || 'N/A',
+            p.loggedByName || p.loggedBy || 'N/A',
             p.createdAt ? new Date(p.createdAt).toLocaleDateString() : 'N/A'
           ])
         ]
@@ -232,7 +232,7 @@ const Reports = () => {
             cr.requestedFeature || '',
             cr.impactLevel || 'N/A',
             cr.status || '',
-            cr.loggedBy || 'N/A',
+            cr.loggedByName || cr.loggedBy || 'N/A',
             cr.createdAt ? new Date(cr.createdAt).toLocaleDateString() : 'N/A'
           ])
         ]
@@ -376,7 +376,7 @@ const Reports = () => {
                           <td>{project.branch || 'N/A'}</td>
                           <td>{project.priorityLevel || 'N/A'}</td>
                           <td><span className={`status-badge ${project.status?.toLowerCase()}`}>{project.status}</span></td>
-                          <td>{project.loggedBy || 'N/A'}</td>
+                          <td>{project.loggedByName || project.loggedBy || 'N/A'}</td>
                           <td>{project.createdAt ? new Date(project.createdAt).toLocaleDateString() : 'N/A'}</td>
                         </tr>
                       ))}
@@ -410,7 +410,7 @@ const Reports = () => {
                           <td>{cr.requestedFeature}</td>
                           <td>{cr.impactLevel || 'N/A'}</td>
                           <td><span className={`status-badge ${cr.status?.toLowerCase()}`}>{cr.status}</span></td>
-                          <td>{cr.loggedBy || 'N/A'}</td>
+                          <td>{cr.loggedByName || cr.loggedBy || 'N/A'}</td>
                           <td>{cr.createdAt ? new Date(cr.createdAt).toLocaleDateString() : 'N/A'}</td>
                         </tr>
                       ))}

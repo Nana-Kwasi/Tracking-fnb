@@ -141,7 +141,7 @@ const ProjectDetails = () => {
           </div>
           <div className="info-item">
             <label>Logged By</label>
-            <span>{project.loggedBy || 'N/A'}</span>
+            <span>{project.loggedByName || project.loggedBy || 'N/A'}</span>
           </div>
           <div className="info-item">
             <label>Date Created</label>
@@ -266,7 +266,7 @@ const ProjectDetails = () => {
                         <span style={{ color: '#999' }}>No files</span>
                       )}
                     </td>
-                    <td>{cr.loggedBy || 'N/A'}</td>
+                    <td>{cr.loggedByName || cr.loggedBy || 'N/A'}</td>
                     <td>{cr.createdAt ? new Date(cr.createdAt).toLocaleDateString() : 'N/A'}</td>
                   </tr>
                 ))}

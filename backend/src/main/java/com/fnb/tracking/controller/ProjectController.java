@@ -42,7 +42,9 @@ public class ProjectController {
     public ResponseEntity<?> createProject(@RequestBody ProjectDTO dto, HttpServletRequest request) {
         try {
             Long userId = getCurrentUserId(request);
-            ProjectDTO created = projectService.createProject(dto, userId);
+            String token = request.getHeader("Authorization").substring(7);
+            String loggedByName = jwtUtil.extractDisplayName(token);
+            ProjectDTO created = projectService.createProject(dto, userId, loggedByName);
             return ResponseEntity.ok(created);
         } catch (RuntimeException e) {
             // Handle duplicate project name error

@@ -276,7 +276,7 @@ const Dashboard = () => {
                   <td>{project.branch}</td>
                   <td>{project.priorityLevel}</td>
                   <td><span className={`status-badge ${project.status.toLowerCase()}`}>{project.status}</span></td>
-                  <td>{project.loggedBy}</td>
+                  <td>{project.loggedByName || project.loggedBy}</td>
                   <td>{new Date(project.createdAt).toLocaleDateString()}</td>
                 </tr>
               ))}
@@ -317,7 +317,7 @@ const Dashboard = () => {
                   <td>{cr.requestedFeature}</td>
                   <td>{cr.impactLevel}</td>
                   <td><span className={`status-badge ${cr.status.toLowerCase()}`}>{cr.status}</span></td>
-                  <td>{cr.loggedBy}</td>
+                  <td>{cr.loggedByName || cr.loggedBy}</td>
                   <td>{new Date(cr.createdAt).toLocaleDateString()}</td>
                 </tr>
               ))}

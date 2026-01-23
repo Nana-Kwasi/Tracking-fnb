@@ -95,6 +95,21 @@ public class JwtUtil {
         throw new IllegalArgumentException("F-number not found in token");
     }
     
+    public String extractDisplayName(String token) {
+        Claims claims = extractAllClaims(token);
+        // Try displayName first, then commonName, then fallback to F-number
+        String displayName = claims.get("displayName", String.class);
+        if (displayName != null && !displayName.isEmpty()) {
+            return displayName;
+        }
+        String commonName = claims.get("commonName", String.class);
+        if (commonName != null && !commonName.isEmpty()) {
+            return commonName;
+        }
+        // Fallback to F-number if no name is available
+        return extractFNumber(token);
+    }
+    
     public Date extractExpiration(String token) {
         return extractClaim(token, Claims::getExpiration);
     }
