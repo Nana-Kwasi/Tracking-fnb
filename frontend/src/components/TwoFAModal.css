@@ -1,0 +1,350 @@
+.two-fa-modal {
+  max-width: 480px;
+  width: 90%;
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  animation: modalSlideIn 0.3s ease-out;
+}
+
+@keyframes modalSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.two-fa-modal-header {
+  background: linear-gradient(135deg, #00A8A8 0%, #00B3B3 100%);
+  padding: 2rem 2rem 1.5rem;
+  text-align: center;
+  position: relative;
+  color: white;
+}
+
+.two-fa-icon-wrapper {
+  margin-bottom: 1rem;
+  display: flex;
+  justify-content: center;
+}
+
+.two-fa-icon-circle {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  animation: iconPulse 2s ease-in-out infinite;
+}
+
+@keyframes iconPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.4);
+  }
+  50% {
+    transform: scale(1.05);
+    box-shadow: 0 0 0 10px rgba(255, 255, 255, 0);
+  }
+}
+
+.two-fa-icon {
+  width: 40px;
+  height: 40px;
+  color: white;
+  stroke-width: 2.5;
+}
+
+.two-fa-modal-header h2 {
+  color: white;
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.two-fa-modal-header .close-button {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  line-height: 1;
+  transition: all 0.2s ease;
+  border: none;
+  cursor: pointer;
+}
+
+.two-fa-modal-header .close-button:hover {
+  background: rgba(255, 255, 255, 0.3);
+  transform: rotate(90deg);
+}
+
+.two-fa-modal-body {
+  padding: 2rem;
+  background: white;
+}
+
+.two-fa-instructions {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.two-fa-main-message {
+  color: #333;
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0 0 0.5rem 0;
+  line-height: 1.5;
+}
+
+.two-fa-sub-message {
+  color: #666;
+  font-size: 0.95rem;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.two-fa-timer-section {
+  display: flex;
+  justify-content: center;
+  margin: 2rem 0;
+  padding: 1rem 0;
+}
+
+.timer-display {
+  position: relative;
+}
+
+.timer-circle {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.timer-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.timer-background {
+  opacity: 0.2;
+}
+
+.timer-progress {
+  transition: stroke-dashoffset 0.5s ease, stroke 0.3s ease;
+}
+
+.timer-text {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.timer-value {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #00A8A8;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -1px;
+}
+
+.timer-label {
+  font-size: 0.75rem;
+  color: #999;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.two-fa-status {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 40px;
+  margin-bottom: 1rem;
+}
+
+.status-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: #666;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.two-fa-error {
+  background: #fff5f5;
+  border: 1.5px solid #ffcdd2;
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin-top: 1rem;
+  text-align: center;
+  animation: errorSlideIn 0.3s ease-out;
+}
+
+.two-fa-error.timeout-error {
+  background: #fff3e0;
+  border-color: #ffb74d;
+}
+
+.two-fa-error.suspended-error {
+  background: #ffebee;
+  border-color: #ef5350;
+}
+
+@keyframes errorSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.error-icon {
+  font-size: 2rem;
+  margin-bottom: 0.5rem;
+}
+
+.two-fa-error p {
+  color: #d32f2f;
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  font-weight: 500;
+}
+
+.two-fa-error.timeout-error p {
+  color: #e65100;
+}
+
+.two-fa-error.suspended-error p {
+  color: #c62828;
+  font-weight: 600;
+}
+
+.two-fa-modal-footer {
+  padding: 1.5rem 2rem 2rem;
+  background: #f8f9fa;
+  border-top: 1px solid #e9ecef;
+  display: flex;
+  gap: 1rem;
+  justify-content: flex-end;
+}
+
+.two-fa-button {
+  padding: 0.75rem 1.75rem;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 120px;
+}
+
+.two-fa-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+.two-fa-button-primary {
+  background: linear-gradient(135deg, #00A8A8 0%, #00B3B3 100%);
+  color: white;
+  box-shadow: 0 2px 8px rgba(0, 168, 168, 0.3);
+}
+
+.two-fa-button-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #00B3B3 0%, #00C4C4 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 168, 168, 0.4);
+}
+
+.two-fa-button-primary:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(0, 168, 168, 0.3);
+}
+
+.two-fa-button-secondary {
+  background: white;
+  color: #00A8A8;
+  border: 1.5px solid #00A8A8;
+}
+
+.two-fa-button-secondary:hover:not(:disabled) {
+  background: #f0f9f9;
+  transform: translateY(-2px);
+  box-shadow: 0 2px 8px rgba(0, 168, 168, 0.2);
+}
+
+.two-fa-button-secondary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+@media (max-width: 480px) {
+  .two-fa-modal {
+    width: 95%;
+    max-width: none;
+  }
+
+  .two-fa-modal-header {
+    padding: 1.5rem 1.5rem 1.25rem;
+  }
+
+  .two-fa-modal-body {
+    padding: 1.5rem;
+  }
+
+  .two-fa-modal-footer {
+    padding: 1.25rem 1.5rem 1.5rem;
+    flex-direction: column-reverse;
+  }
+
+  .two-fa-button {
+    width: 100%;
+  }
+
+  .timer-circle {
+    width: 140px;
+    height: 140px;
+  }
+
+  .timer-value {
+    font-size: 1.75rem;
+  }
+}

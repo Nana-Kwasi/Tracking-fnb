@@ -1,0 +1,649 @@
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-content {
+  background: white;
+  border-radius: 8px;
+  width: 90%;
+  max-width: 600px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem;
+  border-bottom: 1px solid #eee;
+}
+
+.modal-header h2 {
+  color: #00A8A8;
+  margin: 0;
+}
+
+.close-button {
+  background: none;
+  border: none;
+  font-size: 2rem;
+  cursor: pointer;
+  color: #666;
+  line-height: 1;
+}
+
+.close-button:hover {
+  color: #000;
+}
+
+.modal-content form {
+  padding: 1.5rem;
+}
+
+.form-group {
+  margin-bottom: 1.5rem;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: #333;
+  font-weight: 500;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 1rem;
+  font-family: inherit;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  outline: none;
+  border-color: #00A8A8;
+}
+
+.form-group input[readonly] {
+  background: #f5f5f5;
+  cursor: not-allowed;
+}
+
+.error-message {
+  color: #d32f2f;
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  margin-top: 2rem;
+  flex-wrap: wrap;
+}
+
+.modal-actions button {
+  padding: 0.75rem 1.5rem;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.modal-actions button[type="button"] {
+  background: #f5f5f5;
+  color: #333;
+}
+
+.modal-actions button[type="button"]:hover:not(:disabled) {
+  background: #e0e0e0;
+}
+
+.modal-actions button[type="submit"] {
+  background: #F9A01B;
+  color: white;
+}
+
+.modal-actions button[type="submit"]:hover:not(:disabled) {
+  background: #FFA726;
+}
+
+.modal-actions .suspend-action-button {
+  background: #ff9800;
+  color: white;
+}
+
+.modal-actions .suspend-action-button:hover:not(:disabled) {
+  background: #f57c00;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(255, 152, 0, 0.3);
+}
+
+.modal-actions .delete-action-button {
+  background: #d32f2f;
+  color: white;
+}
+
+.modal-actions .delete-action-button:hover:not(:disabled) {
+  background: #b71c1c;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(211, 47, 47, 0.3);
+}
+
+.modal-actions .action-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.modal-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.modal-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.success-modal {
+  max-width: 500px;
+}
+
+.success-content {
+  padding: 2rem 1.5rem;
+  text-align: center;
+}
+
+.success-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: #4caf50;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  margin: 0 auto 1.5rem;
+  font-weight: bold;
+}
+
+.success-message {
+  font-size: 1.1rem;
+  color: #333;
+  margin-bottom: 1.5rem;
+}
+
+.project-id-display {
+  background: #f5f5f5;
+  padding: 1rem;
+  border-radius: 8px;
+  margin: 1.5rem 0;
+}
+
+.project-id-display strong {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: #666;
+  font-size: 0.9rem;
+}
+
+.project-id-value {
+  display: block;
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: #00A8A8;
+  font-family: monospace;
+}
+
+.search-info {
+  color: #666;
+  font-size: 0.9rem;
+  margin-top: 1rem;
+}
+
+.file-upload-group {
+  margin-bottom: 1.5rem;
+}
+
+.file-upload-group label {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: #333;
+  font-weight: 500;
+}
+
+.file-input-wrapper {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+}
+
+.file-input-wrapper input[type="file"] {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.file-input-wrapper input[type="file"]:focus {
+  outline: none;
+  border-color: #00A8A8;
+}
+
+.file-list {
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  color: #666;
+}
+
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+.file-item-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delete-warning-modal {
+  max-width: 600px;
+}
+
+.warning-content {
+  padding: 1.5rem;
+}
+
+.warning-icon {
+  font-size: 3rem;
+  text-align: center;
+  margin-bottom: 1rem;
+}
+
+.warning-content h3 {
+  color: #d32f2f;
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+.warning-details {
+  background: #f5f5f5;
+  padding: 1rem;
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.warning-details p {
+  margin: 0.5rem 0;
+}
+
+.warning-effects {
+  margin-top: 1.5rem;
+}
+
+.warning-effects h4 {
+  color: #333;
+  margin-bottom: 0.5rem;
+}
+
+.warning-effects ul {
+  margin: 0.5rem 0;
+  padding-left: 1.5rem;
+}
+
+.warning-effects li {
+  margin: 0.5rem 0;
+  color: #666;
+}
+
+.warning-button {
+  background: #d32f2f;
+  color: white;
+}
+
+.warning-button:hover {
+  background: #b71c1c;
+}
+
+.delete-button {
+  background: #d32f2f;
+  color: white;
+}
+
+.delete-button:hover {
+  background: #b71c1c;
+}
+
+.form-hint {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  color: #666;
+  font-style: italic;
+}
+
+.deleted-projects-modal {
+  max-width: 800px;
+  max-height: 90vh;
+}
+
+.modal-body {
+  padding: 1.5rem;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.loading-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  gap: 1rem;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 2rem;
+  color: #666;
+}
+
+.deleted-projects-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.deleted-project-item {
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  padding: 1.5rem;
+  background: #fafafa;
+}
+
+.project-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.project-header h3 {
+  margin: 0;
+  color: #333;
+}
+
+.deleted-badge {
+  background: #d32f2f;
+  color: white;
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.project-details {
+  margin: 1rem 0;
+}
+
+.project-details p {
+  margin: 0.5rem 0;
+  color: #666;
+}
+
+.deletion-reason {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e0e0e0;
+}
+
+.deletion-reason strong {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: #333;
+}
+
+.reason-text {
+  background: white;
+  padding: 1rem;
+  border-radius: 4px;
+  border-left: 3px solid #d32f2f;
+  color: #333;
+  white-space: pre-wrap;
+}
+
+.rejection-details-modal {
+  max-width: 800px;
+}
+
+.rejection-details-modal .modal-body {
+  padding: 1.5rem;
+}
+
+.project-info-section {
+  margin-bottom: 2rem;
+  padding: 1.5rem;
+  background: #f8f9fa;
+  border-radius: 8px;
+  border: 1px solid #e9ecef;
+}
+
+.project-info-section h3 {
+  color: #00A8A8;
+  margin-bottom: 1.5rem;
+  font-size: 1.3rem;
+  font-weight: 600;
+  padding-bottom: 0.75rem;
+  border-bottom: 3px solid #00A8A8;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.25rem;
+}
+
+.info-item {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  background: white;
+  border-radius: 6px;
+  border-left: 3px solid #00A8A8;
+}
+
+.info-item strong {
+  color: #666;
+  font-size: 0.9rem;
+  font-weight: 600;
+  min-width: 120px;
+  flex-shrink: 0;
+}
+
+.info-item span {
+  color: #333;
+  font-size: 0.95rem;
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.description-section {
+  margin-bottom: 2rem;
+  padding: 1.5rem;
+  background: #fff9e6;
+  border-radius: 8px;
+  border: 1px solid #ffe69c;
+}
+
+.description-section h3 {
+  color: #F9A01B;
+  margin-bottom: 1rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+  padding-bottom: 0.75rem;
+  border-bottom: 2px solid #F9A01B;
+}
+
+.description-text {
+  background: white;
+  padding: 1.25rem;
+  border-radius: 6px;
+  color: #333;
+  white-space: pre-wrap;
+  line-height: 1.8;
+  font-size: 0.95rem;
+  border: 1px solid #e9ecef;
+}
+
+.rejection-section {
+  margin-bottom: 1rem;
+  padding: 1.5rem;
+  background: #fff5f5;
+  border-radius: 8px;
+  border: 1px solid #ffcccc;
+}
+
+.rejection-section h3 {
+  color: #d32f2f;
+  margin-bottom: 1.5rem;
+  font-size: 1.3rem;
+  font-weight: 600;
+  padding-bottom: 0.75rem;
+  border-bottom: 3px solid #d32f2f;
+}
+
+.rejection-reason-box {
+  background: white;
+  border: 2px solid #d32f2f;
+  border-radius: 8px;
+  padding: 1.5rem;
+  color: #333;
+  box-shadow: 0 2px 8px rgba(211, 47, 47, 0.1);
+}
+
+.rejection-reason-box p {
+  margin: 0;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.rejection-reason-box .no-reason {
+  color: #999;
+  font-style: italic;
+}
+
+/* Suspended Account Modal */
+.suspended-account-modal {
+  text-align: center;
+}
+
+.suspended-account-modal .modal-header {
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  position: relative;
+}
+
+.suspended-account-modal .close-button {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+}
+
+.suspended-icon {
+  font-size: 4rem;
+  margin-bottom: 0.5rem;
+}
+
+.suspended-account-modal .modal-header h2 {
+  color: #d32f2f;
+  font-size: 1.75rem;
+  margin: 0;
+}
+
+.suspended-content {
+  padding: 2rem 1.5rem;
+}
+
+.suspended-message {
+  font-size: 1.1rem;
+  color: #333;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+
+.suspended-details {
+  font-size: 0.95rem;
+  color: #666;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.suspended-account-modal .modal-actions {
+  padding: 0 1.5rem 1.5rem;
+  justify-content: center;
+}
+
+.suspended-account-modal .primary-button {
+  background: #00A8A8;
+  color: white;
+  border: none;
+  padding: 0.75rem 2rem;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.suspended-account-modal .primary-button:hover {
+  background: #00B3B3;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 168, 168, 0.3);
+}
+
+/* Wrong Credentials Modal */
+.suspended-modal {
+  text-align: center;
+  max-width: 500px;
+}
+
+.suspended-icon-container {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1rem;
+}
