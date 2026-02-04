@@ -3,8 +3,10 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import api from '../services/api'
 import StatusUpdateModal from '../components/StatusUpdateModal'
+import SignOffModal from '../components/SignOffModal'
 import DeleteProjectModal from '../components/DeleteProjectModal'
 import DeleteChangeRequestModal from '../components/DeleteChangeRequestModal'
+import EmailApprovalsModal from '../components/EmailApprovalsModal'
 import RefreshButton from '../components/RefreshButton'
 import CopyButton from '../components/CopyButton'
 import EmptyState from '../components/EmptyState'
@@ -13,6 +15,66 @@ import jsPDF from 'jspdf'
 import { autoTable } from 'jspdf-autotable'
 import './Projects.css'
 import '../styles/statusBadges.css'
+
+// Component to display email approvals
+const EmailApprovalsCell = ({ projectId, changeRequestId, isChangeRequest, onViewDetails }) => {
+  const [notifications, setNotifications] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const fetchEmailNotifications = async () => {
+      try {
+        const endpoint = isChangeRequest
+          ? `/api/change-requests/${changeRequestId}/sign-off/status`
+          : `/api/projects/${projectId}/sign-off/status`
+        const response = await api.get(endpoint)
+        setNotifications(response.data?.notifications || [])
+      } catch (error) {
+        setNotifications([])
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    if (projectId || changeRequestId) {
+      fetchEmailNotifications()
+    }
+  }, [projectId, changeRequestId, isChangeRequest])
+
+  if (loading) {
+    return <span style={{ color: '#999', fontSize: '12px' }}>Loading...</span>
+  }
+
+  if (notifications.length === 0) {
+    return <span style={{ color: '#999', fontSize: '12px' }}>-</span>
+  }
+
+  return (
+    <div 
+      style={{ fontSize: '12px', maxWidth: '200px', cursor: 'pointer' }}
+      onClick={(e) => {
+        e.stopPropagation()
+        if (onViewDetails) onViewDetails()
+      }}
+      title="Click to view details"
+    >
+      {notifications.map((notif, idx) => (
+        <div key={idx} style={{ marginBottom: '4px' }}>
+          <span>{notif.recipientEmail}</span>
+          <span style={{ marginLeft: '6px' }}>
+            {notif.emailStatus === 'RESPONDED' ? (
+              <span style={{ color: '#28a745', fontWeight: 'bold' }}>(Approved)</span>
+            ) : notif.emailStatus === 'FAILED' ? (
+              <span style={{ color: '#dc3545', fontWeight: 'bold' }}>(Failed)</span>
+            ) : (
+              <span style={{ color: '#ffc107', fontWeight: 'bold' }}>(Pending)</span>
+            )}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 const Projects = () => {
   const { user } = useAuth()
@@ -24,8 +86,14 @@ const Projects = () => {
   const [showStatusModal, setShowStatusModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [showDeleteChangeRequestModal, setShowDeleteChangeRequestModal] = useState(false)
+  const [showSignOffModal, setShowSignOffModal] = useState(false)
+  const [showEmailApprovalsModal, setShowEmailApprovalsModal] = useState(false)
+  const [selectedEmailApprovalsProjectId, setSelectedEmailApprovalsProjectId] = useState(null)
+  const [selectedEmailApprovalsChangeRequestId, setSelectedEmailApprovalsChangeRequestId] = useState(null)
+  const [isEmailApprovalsChangeRequest, setIsEmailApprovalsChangeRequest] = useState(false)
   const [isChangeRequest, setIsChangeRequest] = useState(false)
   const [updatingStatus, setUpdatingStatus] = useState(null)
+  const [signOffStatuses, setSignOffStatuses] = useState({}) // { projectId: { isComplete: boolean } }
   const [projectSearch, setProjectSearch] = useState('')
   const [changeRequestSearch, setChangeRequestSearch] = useState('')
   const [openDropdown, setOpenDropdown] = useState(null)
@@ -46,6 +114,41 @@ const Projects = () => {
     fetchData()
   }, [])
 
+  useEffect(() => {
+    // Check sign-off statuses for all projects and change requests
+    const checkSignOffStatuses = async () => {
+      const statuses = {}
+      
+      // Check projects
+      for (const project of projects) {
+        try {
+          const response = await api.get(`/api/projects/${project.id}/sign-off/status`)
+          statuses[`project-${project.id}`] = { isComplete: response.data.isComplete }
+        } catch (error) {
+          // If no sign-off exists, it's complete (no sign-off required)
+          statuses[`project-${project.id}`] = { isComplete: true }
+        }
+      }
+      
+      // Check change requests
+      for (const cr of changeRequests) {
+        try {
+          const response = await api.get(`/api/change-requests/${cr.id}/sign-off/status`)
+          statuses[`cr-${cr.id}`] = { isComplete: response.data.isComplete }
+        } catch (error) {
+          // If no sign-off exists, it's complete (no sign-off required)
+          statuses[`cr-${cr.id}`] = { isComplete: true }
+        }
+      }
+      
+      setSignOffStatuses(statuses)
+    }
+    
+    if (projects.length > 0 || changeRequests.length > 0) {
+      checkSignOffStatuses()
+    }
+  }, [projects, changeRequests])
+
   const fetchData = async () => {
     try {
       const [projectsRes, changeRequestsRes] = await Promise.all([
@@ -60,6 +163,10 @@ const Projects = () => {
   }
 
   const handleStatusUpdate = (id, isChangeReq = false) => {
+    const key = isChangeReq ? `cr-${id}` : `project-${id}`
+    const signOffStatus = signOffStatuses[key]
+    const isSignOffComplete = signOffStatus?.isComplete !== false // Default to true if not checked
+    
     setUpdatingStatus(id)
     if (isChangeReq) {
       setSelectedChangeRequest(id)
@@ -69,6 +176,26 @@ const Projects = () => {
       setIsChangeRequest(false)
     }
     setShowStatusModal(true)
+  }
+
+  const handleSignOff = (id, isChangeReq = false) => {
+    setUpdatingStatus(id)
+    if (isChangeReq) {
+      setSelectedChangeRequest(id)
+      setIsChangeRequest(true)
+    } else {
+      setSelectedProject(id)
+      setIsChangeRequest(false)
+    }
+    setShowSignOffModal(true)
+  }
+
+  const handleSignOffSuccess = () => {
+    setShowSignOffModal(false)
+    setUpdatingStatus(null)
+    setSelectedProject(null)
+    setSelectedChangeRequest(null)
+    fetchData()
   }
   
   const handleStatusUpdated = () => {
@@ -118,7 +245,7 @@ const Projects = () => {
 
 
   const STATUS_OPTIONS = [
-    'PENDING', 'ACCEPTED', 'REJECTED', 'DISCUSSION', 'DOCUMENTATION',
+    'PENDING', 'SIGN_OFF', 'ACCEPTED', 'REJECTED', 'DISCUSSION', 'DOCUMENTATION',
     'DEVELOPERS_DISCUSSION', 'TESTING', 'INT', 'QA', 'UAT',
     'QA_SIGN_OFF_IN_PROGRESS', 'QA_SIGN_OFF_COMPLETE',
     'RELEASE_NOTES_PREPARED', 'RELEASED_TO_PRODUCTION'
@@ -590,10 +717,15 @@ const Projects = () => {
                 <th>Department</th>
                 <th>Branch</th>
                 <th>Priority</th>
+                <th>Problem Statement</th>
+                <th>Benefit</th>
+                <th>Line Manager</th>
                 <th>Status</th>
+                <th>Email Approvals</th>
                 <th>Files</th>
                 <th>Logged By</th>
                 <th>Date Logged</th>
+                <th>Status Updated</th>
                 <th>Updated By</th>
                 <th>Actions</th>
               </tr>
@@ -601,7 +733,7 @@ const Projects = () => {
             <tbody>
               {filteredProjects.length === 0 ? (
                 <tr>
-                  <td colSpan="11" style={{ textAlign: 'center', padding: '2rem', color: '#999' }}>
+                  <td colSpan="16" style={{ textAlign: 'center', padding: '2rem', color: '#999' }}>
                     No projects found matching the filters
                   </td>
                 </tr>
@@ -618,7 +750,26 @@ const Projects = () => {
                   <td>{project.department}</td>
                   <td>{project.branch}</td>
                   <td>{project.priorityLevel}</td>
+                  <td style={{ maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={project.problemStatement || ''}>
+                    {project.problemStatement || '-'}
+                  </td>
+                  <td style={{ maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={project.benefit || ''}>
+                    {project.benefit || '-'}
+                  </td>
+                  <td>{project.lineManagerName || '-'}</td>
                   <td><span className={`status-badge ${project.status.toLowerCase()}`}>{project.status}</span></td>
+                  <td>
+                    <EmailApprovalsCell 
+                      projectId={project.id} 
+                      isChangeRequest={false}
+                      onViewDetails={() => {
+                        setSelectedEmailApprovalsProjectId(project.id)
+                        setSelectedEmailApprovalsChangeRequestId(null)
+                        setIsEmailApprovalsChangeRequest(false)
+                        setShowEmailApprovalsModal(true)
+                      }}
+                    />
+                  </td>
                   <td>
                     {project.attachments && project.attachments.length > 0 ? (
                       <div className="files-list">
@@ -664,6 +815,7 @@ const Projects = () => {
                   </td>
                   <td>{project.loggedByName || project.loggedBy || 'N/A'}</td>
                   <td>{project.createdAt ? new Date(project.createdAt).toLocaleDateString() : 'N/A'}</td>
+                  <td>{project.statusUpdatedAt ? new Date(project.statusUpdatedAt).toLocaleString() : '-'}</td>
                   <td>{project.updatedBy || '-'}</td>
                   <td>
                     <div className="action-menu-container">
@@ -736,10 +888,13 @@ const Projects = () => {
                 <th>Project ID</th>
                 <th>Requested Feature</th>
                 <th>Impact Level</th>
+                <th>Line Manager</th>
                 <th>Status</th>
+                <th>Email Approvals</th>
                 <th>Files</th>
                 <th>Logged By</th>
                 <th>Date Logged</th>
+                <th>Status Updated</th>
                 <th>Updated By</th>
                 <th>Actions</th>
               </tr>
@@ -747,7 +902,7 @@ const Projects = () => {
             <tbody>
               {filteredChangeRequests.length === 0 ? (
                 <tr>
-                  <td colSpan="10" style={{ textAlign: 'center', padding: '2rem', color: '#999' }}>
+                  <td colSpan="13" style={{ textAlign: 'center', padding: '2rem', color: '#999' }}>
                     No change requests found matching the filters
                   </td>
                 </tr>
@@ -768,7 +923,20 @@ const Projects = () => {
                   </td>
                   <td>{cr.requestedFeature}</td>
                   <td>{cr.impactLevel}</td>
+                  <td>{cr.lineManagerName || '-'}</td>
                   <td><span className={`status-badge ${cr.status.toLowerCase()}`}>{cr.status}</span></td>
+                  <td>
+                    <EmailApprovalsCell 
+                      changeRequestId={cr.id} 
+                      isChangeRequest={true}
+                      onViewDetails={() => {
+                        setSelectedEmailApprovalsProjectId(null)
+                        setSelectedEmailApprovalsChangeRequestId(cr.id)
+                        setIsEmailApprovalsChangeRequest(true)
+                        setShowEmailApprovalsModal(true)
+                      }}
+                    />
+                  </td>
                   <td>
                     {cr.attachments && cr.attachments.length > 0 ? (
                       <div className="files-list">
@@ -814,6 +982,7 @@ const Projects = () => {
                   </td>
                   <td>{cr.loggedByName || cr.loggedBy || 'N/A'}</td>
                   <td>{cr.createdAt ? new Date(cr.createdAt).toLocaleDateString() : 'N/A'}</td>
+                  <td>{cr.statusUpdatedAt ? new Date(cr.statusUpdatedAt).toLocaleString() : '-'}</td>
                   <td>{cr.updatedBy || '-'}</td>
                   <td>
                     <div className="action-menu-container">
@@ -829,7 +998,17 @@ const Projects = () => {
                           <button
                             className="action-menu-item"
                             onClick={() => {
-                              handleStatusUpdate(cr.id, true)
+                              const key = `cr-${cr.id}`
+                              const signOffStatus = signOffStatuses[key]
+                              const hasSignOffEmails = signOffStatus && signOffStatuses[key] !== undefined
+                              const isSignOffComplete = signOffStatus?.isComplete !== false
+                              
+                              // If sign-off emails exist but not complete, only allow SIGN_OFF status
+                              if (hasSignOffEmails && !isSignOffComplete) {
+                                handleSignOff(cr.id, true)
+                              } else {
+                                handleStatusUpdate(cr.id, true)
+                              }
                               setOpenDropdown(null)
                             }}
                             disabled={updatingStatus === cr.id}
@@ -880,6 +1059,25 @@ const Projects = () => {
             setSelectedChangeRequest(null)
           }}
           onSuccess={handleStatusUpdated}
+          signOffComplete={(() => {
+            const id = isChangeRequest ? selectedChangeRequest : selectedProject
+            const key = isChangeRequest ? `cr-${id}` : `project-${id}`
+            return signOffStatuses[key]?.isComplete !== false
+          })()}
+        />
+      )}
+
+      {showSignOffModal && (
+        <SignOffModal
+          id={isChangeRequest ? selectedChangeRequest : selectedProject}
+          isChangeRequest={isChangeRequest}
+          onClose={() => {
+            setShowSignOffModal(false)
+            setUpdatingStatus(null)
+            setSelectedProject(null)
+            setSelectedChangeRequest(null)
+          }}
+          onSuccess={handleSignOffSuccess}
         />
       )}
 
@@ -905,6 +1103,18 @@ const Projects = () => {
         />
       )}
 
+      {showEmailApprovalsModal && (
+        <EmailApprovalsModal
+          projectId={selectedEmailApprovalsProjectId}
+          changeRequestId={selectedEmailApprovalsChangeRequestId}
+          isChangeRequest={isEmailApprovalsChangeRequest}
+          onClose={() => {
+            setShowEmailApprovalsModal(false)
+            setSelectedEmailApprovalsProjectId(null)
+            setSelectedEmailApprovalsChangeRequestId(null)
+          }}
+        />
+      )}
     </div>
   )
 }

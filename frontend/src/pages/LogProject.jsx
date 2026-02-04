@@ -166,10 +166,14 @@ const LogProject = () => {
                       <th>Department</th>
                       <th>Branch</th>
                       <th>Priority</th>
+                      <th>Problem Statement</th>
+                      <th>Benefit</th>
+                      <th>Line Manager</th>
                       <th>Status</th>
                       <th>Files</th>
                       <th>Logged By</th>
                       <th>Date</th>
+                      <th>Status Updated</th>
                     </tr>
             </thead>
             <tbody>
@@ -194,6 +198,13 @@ const LogProject = () => {
                   <td>{project.department}</td>
                   <td>{project.branch}</td>
                   <td>{project.priorityLevel}</td>
+                  <td style={{ maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={project.problemStatement || ''}>
+                    {project.problemStatement || '-'}
+                  </td>
+                  <td style={{ maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={project.benefit || ''}>
+                    {project.benefit || '-'}
+                  </td>
+                  <td>{project.lineManagerName || '-'}</td>
                   <td>
                     <div className="status-cell">
                       <span className={`status-badge ${project.status.toLowerCase()}`}>{project.status}</span>
@@ -239,11 +250,12 @@ const LogProject = () => {
                   </td>
                   <td>{project.loggedByName || project.loggedBy || 'N/A'}</td>
                   <td>{new Date(project.createdAt).toLocaleDateString()}</td>
+                  <td>{project.statusUpdatedAt ? new Date(project.statusUpdatedAt).toLocaleString() : '-'}</td>
                 </tr>
               ))}
               {projects.length === 0 && (
                 <tr>
-                  <td colSpan="9" style={{ padding: '3rem' }}>
+                  <td colSpan="13" style={{ padding: '3rem' }}>
                     <EmptyState
                       icon="📋"
                       title="No Projects Found"
@@ -275,10 +287,12 @@ const LogProject = () => {
                 <th>Requested Feature</th>
                 <th>Reason for Change</th>
                 <th>Impact Level</th>
+                <th>Line Manager</th>
                 <th>Status</th>
                 <th>Files</th>
                 <th>Logged By</th>
                 <th>Date</th>
+                <th>Status Updated</th>
               </tr>
             </thead>
             <tbody>
@@ -309,6 +323,7 @@ const LogProject = () => {
                   <td>{cr.requestedFeature}</td>
                   <td>{cr.reasonForChange || '-'}</td>
                   <td>{cr.impactLevel || '-'}</td>
+                  <td>{cr.lineManagerName || '-'}</td>
                   <td><span className={`status-badge ${cr.status.toLowerCase()}`}>{cr.status}</span></td>
                   <td>
                     {cr.attachments && cr.attachments.length > 0 ? (
@@ -338,11 +353,12 @@ const LogProject = () => {
                   </td>
                   <td>{cr.loggedByName || cr.loggedBy || 'N/A'}</td>
                   <td>{new Date(cr.createdAt).toLocaleDateString()}</td>
+                  <td>{cr.statusUpdatedAt ? new Date(cr.statusUpdatedAt).toLocaleString() : '-'}</td>
                 </tr>
               ))}
               {changeRequests.length === 0 && (
                 <tr>
-                  <td colSpan="8" style={{ padding: '3rem' }}>
+                  <td colSpan="11" style={{ padding: '3rem' }}>
                     <EmptyState
                       icon="🔄"
                       title="No Change Requests Found"
@@ -408,6 +424,7 @@ const LogProject = () => {
           }}
         />
       )}
+
     </div>
   )
 }

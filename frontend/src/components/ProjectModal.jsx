@@ -21,21 +21,41 @@ const BRANCHES = [
 
 const ProjectModal = ({ onClose, onSuccess, project = null, isEdit = false }) => {
   const { user } = useAuth()
+  
+  // Utility function to extract name from LDAP DN
+  const extractNameFromDN = (dn) => {
+    if (!dn) return ''
+    // LDAP DN format: CN=Name,OU=... (name may contain escaped commas like "Dougan\, Kwabena")
+    // Match CN= and capture everything until the first unescaped comma
+    const match = dn.match(/^CN=((?:[^,\\]|\\.)+)/)
+    if (match) {
+      // Unescape any escaped characters (e.g., \, becomes ,)
+      return match[1].replace(/\\(.)/g, '$1')
+    }
+    return dn // Return as-is if not in DN format
+  }
+
+  // Get logged by values from user context (handle both camelCase and lowercase)
+  const loggedBy = user?.fNumber || user?.fnumber || ''
+  const loggedByName = user?.displayName || user?.commonName || loggedBy || ''
+  const managerName = extractNameFromDN(user?.manager || '')
+  const userEmail = user?.email || ''
+  
   const [formData, setFormData] = useState({
     projectName: '',
     department: '',
     branch: '',
-    description: '',
-    priorityLevel: 'MEDIUM'
+    problemStatement: '',
+    benefit: '',
+    lineManagerName: managerName || '',
+    priorityLevel: 'MEDIUM',
+    notificationEmail: userEmail || ''
   })
   const [files, setFiles] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [showSuccessModal, setShowSuccessModal] = useState(false)
   const [createdProjectId, setCreatedProjectId] = useState('')
-  
-  // Get logged by value from user context (handle both camelCase and lowercase)
-  const loggedBy = user?.fNumber || user?.fnumber || ''
 
   useEffect(() => {
     if (isEdit && project) {
@@ -43,11 +63,21 @@ const ProjectModal = ({ onClose, onSuccess, project = null, isEdit = false }) =>
         projectName: project.projectName || '',
         department: project.department || '',
         branch: project.branch || '',
-        description: project.description || '',
-        priorityLevel: project.priorityLevel || 'MEDIUM'
+        problemStatement: project.problemStatement || '',
+        benefit: project.benefit || '',
+        lineManagerName: project.lineManagerName || managerName || '',
+        priorityLevel: project.priorityLevel || 'MEDIUM',
+        notificationEmail: project.notificationEmail || userEmail || ''
       })
+    } else if (!isEdit) {
+      // Pre-populate for new projects
+      setFormData(prev => ({
+        ...prev,
+        lineManagerName: managerName || prev.lineManagerName,
+        notificationEmail: userEmail || prev.notificationEmail
+      }))
     }
-  }, [isEdit, project])
+  }, [isEdit, project, managerName, userEmail])
 
   const handleFileChange = (e) => {
     const selectedFiles = Array.from(e.target.files)
@@ -59,12 +89,23 @@ const ProjectModal = ({ onClose, onSuccess, project = null, isEdit = false }) =>
     setLoading(true)
     setError('')
     
+    const payload = {
+      projectName: formData.projectName,
+      department: formData.department,
+      branch: formData.branch,
+      problemStatement: formData.problemStatement,
+      benefit: formData.benefit,
+      lineManagerName: formData.lineManagerName,
+      priorityLevel: formData.priorityLevel,
+      notificationEmail: formData.notificationEmail || null
+    }
+
     try {
       // Add minimum delay to show spinner
       const [response] = await Promise.all([
         isEdit 
-          ? api.put(`/api/projects/${project.id}`, formData)
-          : api.post('/api/projects', formData),
+          ? api.put(`/api/projects/${project.id}`, payload)
+          : api.post('/api/projects', payload),
         new Promise(resolve => setTimeout(resolve, 1500)) // 1.5 second minimum delay
       ])
       
@@ -126,6 +167,23 @@ const ProjectModal = ({ onClose, onSuccess, project = null, isEdit = false }) =>
             <input type="text" value={new Date().toLocaleString()} readOnly />
           </div>
           <div className="form-group">
+            <label>Logged By (Name)</label>
+            <input type="text" value={loggedByName} readOnly />
+          </div>
+          <div className="form-group">
+            <label>Logged By (F-Number)</label>
+            <input type="text" value={loggedBy} readOnly />
+          </div>
+          <div className="form-group">
+            <label>Line Manager Name *</label>
+            <input
+              type="text"
+              value={formData.lineManagerName}
+              readOnly
+              required
+            />
+          </div>
+          <div className="form-group">
             <label>Project Name *</label>
             <input
               type="text"
@@ -155,16 +213,21 @@ const ProjectModal = ({ onClose, onSuccess, project = null, isEdit = false }) =>
             </select>
           </div>
           <div className="form-group">
-            <label>Logged By</label>
-            <input type="text" value={loggedBy} readOnly />
-          </div>
-          <div className="form-group">
-            <label>Description / Business Justification *</label>
+            <label>Problem Statement *</label>
             <textarea
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              value={formData.problemStatement}
+              onChange={(e) => setFormData({ ...formData, problemStatement: e.target.value })}
               required
               rows="4"
+            />
+          </div>
+          <div className="form-group">
+            <label>Benefit *</label>
+            <textarea
+              value={formData.benefit}
+              onChange={(e) => setFormData({ ...formData, benefit: e.target.value })}
+              required
+              rows="3"
             />
           </div>
           <div className="form-group">
@@ -178,6 +241,18 @@ const ProjectModal = ({ onClose, onSuccess, project = null, isEdit = false }) =>
               <option value="MEDIUM">Medium</option>
               <option value="HIGH">High</option>
             </select>
+          </div>
+          <div className="form-group">
+            <label>Email for Notifications (Optional)</label>
+            <input
+              type="email"
+              value={formData.notificationEmail}
+              onChange={(e) => setFormData({ ...formData, notificationEmail: e.target.value })}
+              placeholder="your.email@example.com"
+            />
+            <small style={{ color: '#666', fontSize: '0.85rem', marginTop: '0.25rem', display: 'block' }}>
+              Enter your email if you want to receive notifications about this project. You can clear this field if you don't want notifications.
+            </small>
           </div>
           <div className="file-upload-group">
             <label>Documents (Optional)</label>

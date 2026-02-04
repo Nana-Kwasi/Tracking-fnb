@@ -24,9 +24,14 @@ const TwoFAModal = ({ token, onClose, onCancel }) => {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
   }
 
-  // Countdown timer
+  // Countdown timer - runs for full 60 seconds
   useEffect(() => {
-    if (!token || isTimeout) return
+    if (!token) return
+    
+    // Reset start time when token changes
+    startTimeRef.current = Date.now()
+    setTimeElapsed(0)
+    setIsTimeout(false)
 
     timerIntervalRef.current = setInterval(() => {
       const elapsed = Math.floor((Date.now() - startTimeRef.current) / 1000)
@@ -34,6 +39,7 @@ const TwoFAModal = ({ token, onClose, onCancel }) => {
 
       // If 60 seconds (1 minute) elapsed, stop polling and show timeout message
       if (elapsed >= 60) {
+        console.log('[2FA] Timer reached 60 seconds - setting timeout')
         setIsTimeout(true)
         setError('Authentication request has expired. The 2FA verification window has closed. Please try logging in again.')
         if (pollIntervalRef.current) {
@@ -50,26 +56,42 @@ const TwoFAModal = ({ token, onClose, onCancel }) => {
     return () => {
       if (timerIntervalRef.current) {
         clearInterval(timerIntervalRef.current)
+        timerIntervalRef.current = null
       }
     }
-  }, [token, isTimeout])
+  }, [token]) // Only depend on token - don't re-run when isTimeout changes
 
-  // Auto-poll for 2FA verification - starts immediately and continues polling
+  // Auto-poll for 2FA verification - waits 15 seconds before first check to give user time to approve
   useEffect(() => {
-    if (!token || isTimeout) return
+    if (!token) return
+    
+    // Don't start polling if already timed out
+    if (isTimeout) {
+      console.log('[2FA] Already timed out, not starting polling')
+      return
+    }
 
-    // Check status function - with delay on first call to allow 2FA request to be processed
-    const checkStatus = async (isFirstCall = false) => {
+    let pollCount = 0
+    const maxPolls = 9 // Poll 9 times after initial delay (15s + 9*5s = 60s total)
+
+    // Check status function
+    const checkStatus = async () => {
+      // Don't check if timeout already reached
+      const currentElapsed = Math.floor((Date.now() - startTimeRef.current) / 1000)
+      if (isTimeout || currentElapsed >= 60) {
+        return true
+      }
+
+      pollCount++
+      console.log(`[2FA] Poll attempt ${pollCount} at ${currentElapsed}s`)
+
       try {
-        // On first call, add a small delay to allow LDAP to process the 2FA request
-        if (isFirstCall) {
-          await new Promise(resolve => setTimeout(resolve, 1000)) // Wait 1 second before first check
-        }
-        
         const result = await verify2FA(token)
+        console.log(`[2FA] Poll ${pollCount} result:`, result)
         
         // If authentication succeeded, immediately close modal and navigate
         if (result.success) {
+          console.log('[2FA] Authentication successful!')
           // Clear all intervals immediately
           if (pollIntervalRef.current) {
             clearInterval(pollIntervalRef.current)
@@ -87,6 +109,7 @@ const TwoFAModal = ({ token, onClose, onCancel }) => {
         
         // Handle account suspended
         if (result.suspended) {
+          console.log('[2FA] Account suspended')
           if (pollIntervalRef.current) {
             clearInterval(pollIntervalRef.current)
             pollIntervalRef.current = null
@@ -100,109 +123,103 @@ const TwoFAModal = ({ token, onClose, onCancel }) => {
           return true // Stop polling
         }
         
-        // Handle errors (but continue polling if it's a pending state)
-        if (result.error && !result.error.includes('Pending') && !result.error.includes('pending')) {
-          if (pollIntervalRef.current) {
-            clearInterval(pollIntervalRef.current)
-            pollIntervalRef.current = null
-          }
+        // Handle errors - but continue polling for full 60 seconds
+        // Only stop on success, suspended, or timeout
+        if (result.error) {
+          const isConsumedError = result.error.includes('already been consumed') || 
+                                 result.error.includes('ALREADY_CONSUMED') ||
+                                 result.error.includes('expired')
           
-          // Check if it's an ALREADY_CONSUMED error - this means user needs to log in again
-          if (result.error.includes('already been consumed') || result.error.includes('ALREADY_CONSUMED')) {
-            setError(result.error + ' Closing this window in 3 seconds...')
-            // Clear intervals
-            if (pollIntervalRef.current) {
-              clearInterval(pollIntervalRef.current)
-              pollIntervalRef.current = null
-            }
-            if (timerIntervalRef.current) {
-              clearInterval(timerIntervalRef.current)
-              timerIntervalRef.current = null
-            }
-            // Close modal after showing message
-            setTimeout(() => {
-              onCancel() // Close modal and return to login
-            }, 3000) // Show message for 3 seconds then close
-            return true // Stop polling
+          // Log the error but continue polling - user might approve later
+          if (isConsumedError) {
+            console.log(`[2FA] Consumed/expired error on attempt ${pollCount} - continuing to poll (user may approve later)`)
+            // Don't show error message yet - wait for timeout
+            setError('')
+          } else if (result.error.includes('Pending') || result.error.includes('pending')) {
+            console.log(`[2FA] Still pending (attempt ${pollCount})`)
+            setError('')
+          } else {
+            // Other errors - log but continue
+            console.log(`[2FA] Error on attempt ${pollCount}:`, result.error)
+            setError('')
           }
-          
-          setError(result.error)
-          return true // Stop polling
         }
         
-        return false // Continue polling
+        return false // Continue polling - only stop on success, suspended, or timeout
       } catch (err) {
-        console.error('Error in checkStatus:', err)
-        console.error('Error response:', err.response)
-        console.error('Error status:', err.response?.status)
-        console.error('Error message:', err.response?.data?.message)
+        console.error(`[2FA] Exception on poll ${pollCount}:`, err)
+        console.error('Error response:', err.response?.data)
         
-        // If it's a 400 error, it means 2FA failed - stop polling and show error
         if (err.response?.status === 400) {
           const errorMessage = err.response?.data?.message || err.response?.data?.error || '2FA verification failed'
-          console.error('2FA verification returned 400:', errorMessage)
-          console.error('Full error response:', err.response?.data)
+          const isConsumedError = errorMessage.includes('already been consumed') || 
+                                 errorMessage.includes('ALREADY_CONSUMED') ||
+                                 errorMessage.includes('expired')
           
-          // Check if it's an ALREADY_CONSUMED error - this means user needs to log in again
-          if (errorMessage.includes('already been consumed') || errorMessage.includes('ALREADY_CONSUMED')) {
-            setError(errorMessage + ' Closing this window in 3 seconds...')
-            // Clear intervals
-            if (pollIntervalRef.current) {
-              clearInterval(pollIntervalRef.current)
-              pollIntervalRef.current = null
-            }
-            if (timerIntervalRef.current) {
-              clearInterval(timerIntervalRef.current)
-              timerIntervalRef.current = null
-            }
-            // Close modal after showing message
-            setTimeout(() => {
-              onCancel() // Close modal and return to login
-            }, 3000) // Show message for 3 seconds then close
+          // Log error but continue polling - don't stop on consumed errors
+          // The user might approve later, and we want to wait the full 60 seconds
+          if (isConsumedError) {
+            console.log(`[2FA] Consumed/expired error on attempt ${pollCount} - continuing to poll`)
           } else {
-            setError(errorMessage)
+            console.log(`[2FA] 400 error on attempt ${pollCount}, continuing...`)
           }
-          
-          if (pollIntervalRef.current) {
-            clearInterval(pollIntervalRef.current)
-            pollIntervalRef.current = null
-          }
-          return true // Stop polling
+          setError('') // Clear error message, keep polling
         }
         
-        // Continue polling on other errors unless it's a timeout
-        if (timeElapsed >= 60) {
-          if (pollIntervalRef.current) {
-            clearInterval(pollIntervalRef.current)
-            pollIntervalRef.current = null
-          }
-          return true // Stop polling
-        }
-        return false // Continue polling
+        // Continue polling - only timeout will stop us
+        return false
       }
     }
 
-    // First check with delay, then continue polling
-    checkStatus(true).then(shouldStop => {
-      if (shouldStop) return
-      
-      // Continue polling every 3 seconds (increased from 2 to reduce load)
-      pollIntervalRef.current = setInterval(async () => {
-        const shouldStop = await checkStatus(false)
-        if (shouldStop && pollIntervalRef.current) {
-          clearInterval(pollIntervalRef.current)
-          pollIntervalRef.current = null
+    // Wait 5 seconds before first check to give user time to approve
+    // Then poll every 5 seconds until timeout (60 seconds total)
+    console.log('[2FA] Starting polling - will check after 5 seconds')
+    const initialDelay = setTimeout(() => {
+      console.log('[2FA] Initial delay complete, starting first check')
+      checkStatus().then(shouldStop => {
+        // Only stop if we got success or suspended (fatal errors)
+        if (shouldStop) {
+          console.log('[2FA] Stopping after first check (success or fatal error)')
+          return
         }
-      }, 3000) // Poll every 3 seconds
-    })
+        
+        console.log('[2FA] Setting up polling interval (every 5 seconds)')
+        // Continue polling every 5 seconds until timeout
+        pollIntervalRef.current = setInterval(async () => {
+          const currentElapsed = Math.floor((Date.now() - startTimeRef.current) / 1000)
+          
+          // Check timeout first - stop if 60 seconds elapsed
+          if (isTimeout || currentElapsed >= 60) {
+            console.log(`[2FA] Timeout reached (${currentElapsed}s), stopping poll`)
+            if (pollIntervalRef.current) {
+              clearInterval(pollIntervalRef.current)
+              pollIntervalRef.current = null
+            }
+            return
+          }
+          
+          const shouldStop = await checkStatus()
+          // Only stop on success or suspended - continue polling on all errors including "consumed"
+          if (shouldStop && pollIntervalRef.current) {
+            console.log('[2FA] Stopping poll interval (success or suspended)')
+            clearInterval(pollIntervalRef.current)
+            pollIntervalRef.current = null
+          } else {
+            console.log(`[2FA] Continuing to poll (attempt ${pollCount}, ${currentElapsed}s elapsed, ${60 - currentElapsed}s remaining)`)
+          }
+        }, 5000)
+      })
+    }, 5000) // Wait 5 seconds before first check
 
     return () => {
+      console.log('[2FA] Cleaning up polling')
+      clearTimeout(initialDelay)
       if (pollIntervalRef.current) {
         clearInterval(pollIntervalRef.current)
         pollIntervalRef.current = null
       }
     }
-  }, [token, verify2FA, navigate, onClose, isTimeout, timeElapsed])
+  }, [token, verify2FA, navigate, onClose]) // Removed isTimeout - we check it inside the effect
 
   const handleManualVerify = async () => {
     if (isTimeout) {
@@ -250,11 +267,21 @@ const TwoFAModal = ({ token, onClose, onCancel }) => {
         if (result.error && !result.error.includes('Pending') && !result.error.includes('pending')) {
           const errorMsg = result.error
           // Check if it's an ALREADY_CONSUMED error
-          if (errorMsg.includes('already been consumed') || errorMsg.includes('ALREADY_CONSUMED')) {
-            setError(errorMsg + ' Closing this window in 3 seconds...')
+          if (errorMsg.includes('already been consumed') || errorMsg.includes('ALREADY_CONSUMED') ||
+              errorMsg.includes('expired')) {
+            setError(errorMsg + ' Please try logging in again.')
+            // Clear intervals
+            if (pollIntervalRef.current) {
+              clearInterval(pollIntervalRef.current)
+              pollIntervalRef.current = null
+            }
+            if (timerIntervalRef.current) {
+              clearInterval(timerIntervalRef.current)
+              timerIntervalRef.current = null
+            }
             setTimeout(() => {
               onCancel() // Close modal and return to login
-            }, 3000)
+            }, 5000)
           } else {
             setError(errorMsg)
           }
@@ -266,11 +293,21 @@ const TwoFAModal = ({ token, onClose, onCancel }) => {
       const errorMessage = err.response?.data?.message || err.response?.data?.error || 'Failed to verify 2FA'
       
       // Check if it's an ALREADY_CONSUMED error
-      if (errorMessage.includes('already been consumed') || errorMessage.includes('ALREADY_CONSUMED')) {
-        setError(errorMessage + ' Closing this window in 3 seconds...')
+      if (errorMessage.includes('already been consumed') || errorMessage.includes('ALREADY_CONSUMED') ||
+          errorMessage.includes('expired')) {
+        setError(errorMessage + ' Please try logging in again.')
+        // Clear intervals
+        if (pollIntervalRef.current) {
+          clearInterval(pollIntervalRef.current)
+          pollIntervalRef.current = null
+        }
+        if (timerIntervalRef.current) {
+          clearInterval(timerIntervalRef.current)
+          timerIntervalRef.current = null
+        }
         setTimeout(() => {
           onCancel() // Close modal and return to login
-        }, 3000)
+        }, 5000)
       } else {
         setError(errorMessage)
       }
@@ -317,7 +354,9 @@ const TwoFAModal = ({ token, onClose, onCancel }) => {
               Please approve the authentication request on your registered device
             </p>
             <p className="two-fa-sub-message">
-              We're automatically checking for your approval...
+              {timeElapsed < 15 
+                ? `Waiting for your approval... (checking in ${15 - timeElapsed} seconds)` 
+                : "We're automatically checking for your approval..."}
             </p>
           </div>
 
@@ -361,7 +400,11 @@ const TwoFAModal = ({ token, onClose, onCancel }) => {
             {!isTimeout && (
               <div className="status-loading">
                 <Spinner size="small" />
-                <span>Waiting for approval...</span>
+                <span>
+                  {timeElapsed < 5 
+                    ? `Waiting for your approval... (checking in ${5 - timeElapsed}s)` 
+                    : `Checking for approval... (${Math.floor((60 - timeElapsed) / 5)} checks remaining)`}
+                </span>
               </div>
             )}
           </div>

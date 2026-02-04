@@ -27,6 +27,11 @@ const NotificationModal = ({ notifications, onClose, onMarkAsRead }) => {
       navigate('/log-project')
     } else if (notification.notificationType === 'CHANGE_REQUEST_UPDATED') {
       navigate('/log-project')
+    } else if (notification.notificationType === 'EMAIL_APPROVAL_SENT' || 
+               notification.notificationType === 'EMAIL_APPROVAL_RESPONDED' || 
+               notification.notificationType === 'EMAIL_APPROVAL_COMPLETE') {
+      // Navigate to Projects page to view email approvals
+      navigate('/projects')
     } else {
       navigate('/dashboard')
     }
@@ -42,6 +47,12 @@ const NotificationModal = ({ notifications, onClose, onMarkAsRead }) => {
         return '📝'
       case 'CHANGE_REQUEST_UPDATED':
         return '🔄'
+      case 'EMAIL_APPROVAL_SENT':
+        return '📧'
+      case 'EMAIL_APPROVAL_RESPONDED':
+        return '✅'
+      case 'EMAIL_APPROVAL_COMPLETE':
+        return '🎉'
       default:
         return '🔔'
     }

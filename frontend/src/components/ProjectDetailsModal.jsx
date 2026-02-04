@@ -121,10 +121,26 @@ const ProjectDetailsModal = ({ projectId, onClose }) => {
                 </div>
               </div>
 
-              {project.description && (
+              {(project.problemStatement || project.benefit || project.lineManagerName) && (
                 <div className="description-section">
-                  <h3>Description / Business Justification</h3>
-                  <div className="description-text">{project.description}</div>
+                  {project.problemStatement && (
+                    <div className="description-item">
+                      <h3>Problem Statement</h3>
+                      <div className="description-text">{project.problemStatement}</div>
+                    </div>
+                  )}
+                  {project.benefit && (
+                    <div className="description-item">
+                      <h3>Benefit</h3>
+                      <div className="description-text">{project.benefit}</div>
+                    </div>
+                  )}
+                  {project.lineManagerName && (
+                    <div className="description-item">
+                      <h3>Line Manager</h3>
+                      <div className="description-text">{project.lineManagerName}</div>
+                    </div>
+                  )}
                 </div>
               )}
 

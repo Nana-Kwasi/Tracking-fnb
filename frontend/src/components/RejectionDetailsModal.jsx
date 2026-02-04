@@ -81,10 +81,26 @@ const RejectionDetailsModal = ({ project, onClose }) => {
             </div>
           </div>
           
-          {projectDetails.description && (
+          {(projectDetails.problemStatement || projectDetails.benefit || projectDetails.lineManagerName) && (
             <div className="description-section">
-              <h3>Description / Business Justification</h3>
-              <div className="description-text">{projectDetails.description}</div>
+              {projectDetails.problemStatement && (
+                <div className="description-item">
+                  <h3>Problem Statement</h3>
+                  <div className="description-text">{projectDetails.problemStatement}</div>
+                </div>
+              )}
+              {projectDetails.benefit && (
+                <div className="description-item">
+                  <h3>Benefit</h3>
+                  <div className="description-text">{projectDetails.benefit}</div>
+                </div>
+              )}
+              {projectDetails.lineManagerName && (
+                <div className="description-item">
+                  <h3>Line Manager</h3>
+                  <div className="description-text">{projectDetails.lineManagerName}</div>
+                </div>
+              )}
             </div>
           )}
 

@@ -7,7 +7,8 @@ const UserModal = ({ user, onClose, onSuccess, onDelete, onSuspend }) => {
   const [formData, setFormData] = useState({
     fNumber: '',
     role: 'ADMIN',
-    isActive: true
+    isActive: true,
+    email: ''
   })
   const [loading, setLoading] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -19,7 +20,8 @@ const UserModal = ({ user, onClose, onSuccess, onDelete, onSuspend }) => {
       setFormData({
         fNumber: user.fNumber,
         role: user.role,
-        isActive: user.isActive
+        isActive: user.isActive,
+        email: user.email || ''
       })
     }
   }, [user])
@@ -133,6 +135,18 @@ const UserModal = ({ user, onClose, onSuccess, onDelete, onSuspend }) => {
               />
               Active
             </label>
+          </div>
+          <div className="form-group">
+            <label>Email Address</label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              placeholder="user.email@example.com"
+            />
+            <small style={{ color: '#666', fontSize: '0.85rem', marginTop: '0.25rem', display: 'block' }}>
+              Email address for receiving notifications
+            </small>
           </div>
           {error && <div className="error-message">{error}</div>}
           <div className="modal-actions">

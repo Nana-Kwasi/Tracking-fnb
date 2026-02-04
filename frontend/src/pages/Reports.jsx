@@ -126,17 +126,21 @@ const Reports = () => {
           p.department || 'N/A',
           p.branch || 'N/A',
           p.priorityLevel || 'N/A',
+          (p.problemStatement || '').substring(0, 50) || 'N/A',
+          (p.benefit || '').substring(0, 50) || 'N/A',
+          p.lineManagerName || 'N/A',
           p.status || '',
           p.loggedByName || p.loggedBy || 'N/A',
-          p.createdAt ? new Date(p.createdAt).toLocaleDateString() : 'N/A'
+          p.createdAt ? new Date(p.createdAt).toLocaleDateString() : 'N/A',
+          p.statusUpdatedAt ? new Date(p.statusUpdatedAt).toLocaleString() : 'N/A'
         ]);
         
         // Call autoTable function with doc and options
         autoTable(doc, {
           startY: yPos,
-          head: [['Project ID', 'Project Name', 'Department', 'Branch', 'Priority', 'Status', 'Logged By', 'Created Date']],
+          head: [['Project ID', 'Project Name', 'Department', 'Branch', 'Priority', 'Problem Statement', 'Benefit', 'Line Manager', 'Status', 'Logged By', 'Created Date', 'Status Updated']],
           body: projectsData,
-          styles: { fontSize: 8 },
+          styles: { fontSize: 7 },
           headStyles: { fillColor: [0, 168, 168] }
         });
         
@@ -155,17 +159,19 @@ const Reports = () => {
           cr.projectProjectId || 'N/A',
           cr.requestedFeature || '',
           cr.impactLevel || 'N/A',
+          cr.lineManagerName || 'N/A',
           cr.status || '',
           cr.loggedByName || cr.loggedBy || 'N/A',
-          cr.createdAt ? new Date(cr.createdAt).toLocaleDateString() : 'N/A'
+          cr.createdAt ? new Date(cr.createdAt).toLocaleDateString() : 'N/A',
+          cr.statusUpdatedAt ? new Date(cr.statusUpdatedAt).toLocaleString() : 'N/A'
         ]);
         
         // Call autoTable function with doc and options
         autoTable(doc, {
           startY: yPos,
-          head: [['Project ID', 'Requested Feature', 'Impact Level', 'Status', 'Logged By', 'Created Date']],
+          head: [['Project ID', 'Requested Feature', 'Impact Level', 'Line Manager', 'Status', 'Logged By', 'Created Date', 'Status Updated']],
           body: crData,
-          styles: { fontSize: 8 },
+          styles: { fontSize: 7 },
           headStyles: { fillColor: [0, 168, 168] }
         });
       }
@@ -207,16 +213,20 @@ const Reports = () => {
       // Projects sheet
       if (reportData.projects && reportData.projects.length > 0) {
         const projectsData = [
-          ['Project ID', 'Project Name', 'Department', 'Branch', 'Priority', 'Status', 'Logged By', 'Created Date'],
+          ['Project ID', 'Project Name', 'Department', 'Branch', 'Priority', 'Problem Statement', 'Benefit', 'Line Manager', 'Status', 'Logged By', 'Created Date', 'Status Updated'],
           ...reportData.projects.map(p => [
             p.projectId || '',
             p.projectName || '',
             p.department || 'N/A',
             p.branch || 'N/A',
             p.priorityLevel || 'N/A',
+            p.problemStatement || 'N/A',
+            p.benefit || 'N/A',
+            p.lineManagerName || 'N/A',
             p.status || '',
             p.loggedByName || p.loggedBy || 'N/A',
-            p.createdAt ? new Date(p.createdAt).toLocaleDateString() : 'N/A'
+            p.createdAt ? new Date(p.createdAt).toLocaleDateString() : 'N/A',
+            p.statusUpdatedAt ? new Date(p.statusUpdatedAt).toLocaleString() : 'N/A'
           ])
         ]
         const projectsSheet = XLSX.utils.aoa_to_sheet(projectsData)
@@ -226,14 +236,16 @@ const Reports = () => {
       // Change Requests sheet
       if (reportData.changeRequests && reportData.changeRequests.length > 0) {
         const crData = [
-          ['Project ID', 'Requested Feature', 'Impact Level', 'Status', 'Logged By', 'Created Date'],
+          ['Project ID', 'Requested Feature', 'Impact Level', 'Line Manager', 'Status', 'Logged By', 'Created Date', 'Status Updated'],
           ...reportData.changeRequests.map(cr => [
             cr.projectProjectId || 'N/A',
             cr.requestedFeature || '',
             cr.impactLevel || 'N/A',
+            cr.lineManagerName || 'N/A',
             cr.status || '',
             cr.loggedByName || cr.loggedBy || 'N/A',
-            cr.createdAt ? new Date(cr.createdAt).toLocaleDateString() : 'N/A'
+            cr.createdAt ? new Date(cr.createdAt).toLocaleDateString() : 'N/A',
+            cr.statusUpdatedAt ? new Date(cr.statusUpdatedAt).toLocaleString() : 'N/A'
           ])
         ]
         const crSheet = XLSX.utils.aoa_to_sheet(crData)
@@ -362,9 +374,13 @@ const Reports = () => {
                         <th>Department</th>
                         <th>Branch</th>
                         <th>Priority</th>
+                        <th>Problem Statement</th>
+                        <th>Benefit</th>
+                        <th>Line Manager</th>
                         <th>Status</th>
                         <th>Logged By</th>
                         <th>Created Date</th>
+                        <th>Status Updated</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -375,9 +391,17 @@ const Reports = () => {
                           <td>{project.department || 'N/A'}</td>
                           <td>{project.branch || 'N/A'}</td>
                           <td>{project.priorityLevel || 'N/A'}</td>
+                          <td style={{ maxWidth: '150px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={project.problemStatement || ''}>
+                            {project.problemStatement || 'N/A'}
+                          </td>
+                          <td style={{ maxWidth: '150px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={project.benefit || ''}>
+                            {project.benefit || 'N/A'}
+                          </td>
+                          <td>{project.lineManagerName || 'N/A'}</td>
                           <td><span className={`status-badge ${project.status?.toLowerCase()}`}>{project.status}</span></td>
                           <td>{project.loggedByName || project.loggedBy || 'N/A'}</td>
                           <td>{project.createdAt ? new Date(project.createdAt).toLocaleDateString() : 'N/A'}</td>
+                          <td>{project.statusUpdatedAt ? new Date(project.statusUpdatedAt).toLocaleString() : 'N/A'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -397,9 +421,11 @@ const Reports = () => {
                         <th>Project ID</th>
                         <th>Requested Feature</th>
                         <th>Impact Level</th>
+                        <th>Line Manager</th>
                         <th>Status</th>
                         <th>Logged By</th>
                         <th>Created Date</th>
+                        <th>Status Updated</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -409,9 +435,11 @@ const Reports = () => {
                           <td>{cr.projectProjectId || 'N/A'}</td>
                           <td>{cr.requestedFeature}</td>
                           <td>{cr.impactLevel || 'N/A'}</td>
+                          <td>{cr.lineManagerName || 'N/A'}</td>
                           <td><span className={`status-badge ${cr.status?.toLowerCase()}`}>{cr.status}</span></td>
                           <td>{cr.loggedByName || cr.loggedBy || 'N/A'}</td>
                           <td>{cr.createdAt ? new Date(cr.createdAt).toLocaleDateString() : 'N/A'}</td>
+                          <td>{cr.statusUpdatedAt ? new Date(cr.statusUpdatedAt).toLocaleString() : 'N/A'}</td>
                         </tr>
                       ))}
                     </tbody>

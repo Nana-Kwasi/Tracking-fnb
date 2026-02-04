@@ -49,22 +49,44 @@ export const AuthProvider = ({ children }) => {
   const login = async (username, password) => {
     try {
       const response = await api.post('/api/auth/login', { username, password })
-      const fNumber = response.data.fNumber || response.data.fnumber || response.data.f_number
-      const { token, role } = response.data
+      const data = response.data
+      const fNumber = data.fNumber || data.fnumber || data.f_number
+      const token = data.token
+      const role = data.role
       
-      // Check if 2FA is required
-      if (role === 'PENDING_2FA') {
-        return { 
-          success: true, 
-          requires2FA: true, 
-          token: token,
-          fNumber: fNumber 
-        }
+      // Extract LDAP user metadata from response
+      const displayName = data.displayName || data.display_name
+      const commonName = data.commonName || data.common_name
+      const email = data.email || data.mail || data.userPrincipalName
+      const location = data.location
+      const department = data.department || data.businessCategory
+      const manager = data.manager
+      
+      // Authentication completed successfully - store user data
+      localStorage.setItem('token', token)
+      const userData = { 
+        fNumber, 
+        role,
+        displayName,
+        commonName,
+        email,
+        location,
+        department,
+        manager
       }
       
-      // Direct login (no 2FA required - should not happen with LDAP, but handle it)
-      localStorage.setItem('token', token)
-      const userData = { fNumber, role }
+      // Log user metadata
+      console.log('=== USER AUTHENTICATION SUCCESS ===')
+      console.log('F-Number:', fNumber)
+      console.log('Role:', role)
+      console.log('Display Name:', displayName || 'N/A')
+      console.log('Common Name:', commonName || 'N/A')
+      console.log('Email:', email || 'N/A')
+      console.log('Location:', location || 'N/A')
+      console.log('Department:', department || 'N/A')
+      console.log('Full User Data:', userData)
+      console.log('===================================')
+      
       localStorage.setItem('user', JSON.stringify(userData))
       api.defaults.headers.common['Authorization'] = `Bearer ${token}`
       setUser(userData)
@@ -77,13 +99,14 @@ export const AuthProvider = ({ children }) => {
       console.error('Error message:', error.response?.data?.message)
       console.error('Error data:', error.response?.data)
       
-      // IMPORTANT: Suspended account check should ONLY happen during 2FA verification, NOT during login
-      // During login, if credentials are wrong, we get 401, not 403
-      // 403 during login should NOT trigger suspended modal - it's likely a wrong credentials issue
-      // Suspended accounts are detected during verify2FA when checking the database
+      // Check if account is suspended (403 status)
+      if (error.response?.status === 403 || 
+          error.response?.data?.message?.includes('ACCOUNT_SUSPENDED') ||
+          error.response?.data?.message?.includes('suspended')) {
+        return { success: false, suspended: true, error: 'Account suspended' }
+      }
       
-      // For login errors, never show suspended modal - only show it during 2FA verification
-      console.log('Login failed - returning error (suspended check happens during 2FA, not login)')
+      // For other login errors (401, 400, etc.), return error
       return { success: false, error: error.response?.data?.message || error.response?.data?.error || 'Invalid credentials' }
     }
   }
@@ -110,9 +133,10 @@ export const AuthProvider = ({ children }) => {
           // Extract LDAP user metadata from response
           const displayName = data.displayName || data.display_name
           const commonName = data.commonName || data.common_name
-          const email = data.email || data.mail
+          const email = data.email || data.mail || data.userPrincipalName
           const location = data.location
           const department = data.department || data.businessCategory
+          const manager = data.manager
           
           // 2FA verified successfully - authenticate user immediately
           localStorage.setItem('token', finalToken)
@@ -123,7 +147,8 @@ export const AuthProvider = ({ children }) => {
             commonName,
             email,
             location,
-            department
+            department,
+            manager
           }
           
           // Log user metadata
@@ -188,7 +213,7 @@ export const AuthProvider = ({ children }) => {
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, verify2FA, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, logout, loading }}>
       {children}
     </AuthContext.Provider>
   )

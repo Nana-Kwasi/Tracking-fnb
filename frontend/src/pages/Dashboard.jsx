@@ -15,8 +15,70 @@ import {
 import RefreshButton from '../components/RefreshButton'
 import EmptyState from '../components/EmptyState'
 import NotificationModal from '../components/NotificationModal'
+import EmailApprovalsModal from '../components/EmailApprovalsModal'
 import Spinner from '../components/Spinner'
 import './Dashboard.css'
+
+// Component to display email approvals
+const EmailApprovalsCell = ({ projectId, changeRequestId, isChangeRequest, onViewDetails }) => {
+  const [notifications, setNotifications] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const fetchEmailNotifications = async () => {
+      try {
+        const endpoint = isChangeRequest
+          ? `/api/change-requests/${changeRequestId}/sign-off/status`
+          : `/api/projects/${projectId}/sign-off/status`
+        const response = await api.get(endpoint)
+        setNotifications(response.data?.notifications || [])
+      } catch (error) {
+        // If no sign-off exists, set empty array
+        setNotifications([])
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    if (projectId || changeRequestId) {
+      fetchEmailNotifications()
+    }
+  }, [projectId, changeRequestId, isChangeRequest])
+
+  if (loading) {
+    return <span style={{ color: '#999' }}>Loading...</span>
+  }
+
+  if (notifications.length === 0) {
+    return <span style={{ color: '#999' }}>-</span>
+  }
+
+  return (
+    <div 
+      style={{ fontSize: '12px', maxWidth: '200px', cursor: onViewDetails ? 'pointer' : 'default' }}
+      onClick={(e) => {
+        e.stopPropagation()
+        if (onViewDetails) onViewDetails()
+      }}
+      title={onViewDetails ? "Click to view details" : ""}
+    >
+      {notifications.map((notif, idx) => (
+        <div key={idx} style={{ marginBottom: '4px' }}>
+          <span>{notif.recipientEmail}</span>
+          <span style={{ marginLeft: '6px' }}>
+            {notif.emailStatus === 'RESPONDED' ? (
+              <span style={{ color: '#28a745', fontWeight: 'bold' }}>(Approved)</span>
+            ) : notif.emailStatus === 'FAILED' ? (
+              <span style={{ color: '#dc3545', fontWeight: 'bold' }}>(Failed)</span>
+            ) : (
+              <span style={{ color: '#ffc107', fontWeight: 'bold' }}>(Pending)</span>
+            )}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 ChartJS.register(
   ArcElement,
@@ -260,9 +322,8 @@ const Dashboard = () => {
                 <th>Project ID</th>
                 <th>Project Name</th>
                 <th>Department</th>
-                <th>Branch</th>
-                <th>Priority</th>
                 <th>Status</th>
+                <th>Email Approvals</th>
                 <th>Logged By</th>
                 <th>Date</th>
               </tr>
@@ -273,16 +334,26 @@ const Dashboard = () => {
                   <td>{project.projectId}</td>
                   <td>{project.projectName}</td>
                   <td>{project.department}</td>
-                  <td>{project.branch}</td>
-                  <td>{project.priorityLevel}</td>
                   <td><span className={`status-badge ${project.status.toLowerCase()}`}>{project.status}</span></td>
+                  <td>
+                    <EmailApprovalsCell 
+                      projectId={project.id} 
+                      isChangeRequest={false}
+                      onViewDetails={() => {
+                        setSelectedEmailApprovalsProjectId(project.id)
+                        setSelectedEmailApprovalsChangeRequestId(null)
+                        setIsEmailApprovalsChangeRequest(false)
+                        setShowEmailApprovalsModal(true)
+                      }}
+                    />
+                  </td>
                   <td>{project.loggedByName || project.loggedBy}</td>
                   <td>{new Date(project.createdAt).toLocaleDateString()}</td>
                 </tr>
               ))}
               {(!stats?.newProjectRequestsList || stats.newProjectRequestsList.length === 0) && (
                 <tr>
-                  <td colSpan="8">
+                  <td colSpan="7">
                     <EmptyState
                       icon="📋"
                       title="No Projects"
@@ -305,8 +376,10 @@ const Dashboard = () => {
                 <th>Requested Feature</th>
                 <th>Impact Level</th>
                 <th>Status</th>
+                <th>Email Approvals</th>
                 <th>Logged By</th>
                 <th>Date</th>
+                <th>Status Updated</th>
               </tr>
             </thead>
             <tbody>
@@ -317,13 +390,26 @@ const Dashboard = () => {
                   <td>{cr.requestedFeature}</td>
                   <td>{cr.impactLevel}</td>
                   <td><span className={`status-badge ${cr.status.toLowerCase()}`}>{cr.status}</span></td>
+                  <td>
+                    <EmailApprovalsCell 
+                      changeRequestId={cr.id} 
+                      isChangeRequest={true}
+                      onViewDetails={() => {
+                        setSelectedEmailApprovalsProjectId(null)
+                        setSelectedEmailApprovalsChangeRequestId(cr.id)
+                        setIsEmailApprovalsChangeRequest(true)
+                        setShowEmailApprovalsModal(true)
+                      }}
+                    />
+                  </td>
                   <td>{cr.loggedByName || cr.loggedBy}</td>
                   <td>{new Date(cr.createdAt).toLocaleDateString()}</td>
+                  <td>{cr.statusUpdatedAt ? new Date(cr.statusUpdatedAt).toLocaleString() : '-'}</td>
                 </tr>
               ))}
               {(!stats?.changeRequestsList || stats.changeRequestsList.length === 0) && (
                 <tr>
-                  <td colSpan="7">
+                  <td colSpan="9">
                     <EmptyState
                       icon="🔄"
                       title="No Change Requests"

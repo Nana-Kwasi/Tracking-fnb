@@ -155,10 +155,26 @@ const ProjectDetails = () => {
           )}
         </div>
 
-        {project.description && (
+        {(project.problemStatement || project.benefit || project.lineManagerName) && (
           <div className="info-item-full">
-            <label>Description</label>
-            <p>{project.description}</p>
+            {project.problemStatement && (
+              <div style={{ marginBottom: '1rem' }}>
+                <label>Problem Statement</label>
+                <p>{project.problemStatement}</p>
+              </div>
+            )}
+            {project.benefit && (
+              <div style={{ marginBottom: '1rem' }}>
+                <label>Benefit</label>
+                <p>{project.benefit}</p>
+              </div>
+            )}
+            {project.lineManagerName && (
+              <div style={{ marginBottom: '1rem' }}>
+                <label>Line Manager</label>
+                <p>{project.lineManagerName}</p>
+              </div>
+            )}
           </div>
         )}
 

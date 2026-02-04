@@ -3,7 +3,6 @@ import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
 import SuspendedAccountModal from '../components/SuspendedAccountModal'
 import WrongCredentialsModal from '../components/WrongCredentialsModal'
-import TwoFAModal from '../components/TwoFAModal'
 import './Login.css'
 
 const Login = () => {
@@ -13,8 +12,6 @@ const Login = () => {
   const [loading, setLoading] = useState(false)
   const [showSuspendedModal, setShowSuspendedModal] = useState(false)
   const [showWrongCredentialsModal, setShowWrongCredentialsModal] = useState(false)
-  const [show2FAModal, setShow2FAModal] = useState(false)
-  const [twoFAToken, setTwoFAToken] = useState('')
   const { login } = useAuth()
 
   const handleSubmit = async (e) => {
@@ -22,31 +19,23 @@ const Login = () => {
     setError('')
     setLoading(true)
     setShowSuspendedModal(false)
+    setShowWrongCredentialsModal(false)
     try {
       const result = await login(username, password)
       if (result.success) {
-        if (result.requires2FA) {
-          setTwoFAToken(result.token)
-          setShow2FAModal(true)
-        }
-        // If no 2FA required, navigate happens in AuthContext
+        // Navigation happens in AuthContext
       } else {
-        // During login, we should NEVER show suspended modal
-        // Suspended accounts are only detected during 2FA verification
-        // If login fails, it's always wrong credentials
-        setShowWrongCredentialsModal(true)
+        // Check if account is suspended
+        if (result.suspended) {
+          setShowSuspendedModal(true)
+        } else {
+          // Wrong credentials
+          setShowWrongCredentialsModal(true)
+        }
       }
     } finally {
       setLoading(false)
     }
-  }
-
-  const handle2FACancel = () => {
-    setShow2FAModal(false)
-    setTwoFAToken('')
-    setUsername('')
-    setPassword('')
-    setError('')
   }
 
   const currentYear = new Date().getFullYear()
@@ -114,17 +103,6 @@ const Login = () => {
             setPassword('')
             setError('')
           }}
-        />
-      )}
-
-      {show2FAModal && (
-        <TwoFAModal
-          token={twoFAToken}
-          onClose={() => {
-            setShow2FAModal(false)
-            setTwoFAToken('')
-          }}
-          onCancel={handle2FACancel}
         />
       )}
 
