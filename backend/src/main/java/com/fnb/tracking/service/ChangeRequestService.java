@@ -44,6 +44,9 @@ public class ChangeRequestService {
     @Autowired
     private LogService logService;
     
+    @Autowired
+    private com.fnb.tracking.service.EmailNotificationService emailNotificationService;
+    
     private String generateChangeRequestId() {
         Random random = new Random();
         int randomDigits = random.nextInt(1000000); // 0 to 999999
@@ -69,6 +72,8 @@ public class ChangeRequestService {
         changeRequest.setStatus("PENDING");
         changeRequest.setLoggedBy(user);
         changeRequest.setLoggedByName(loggedByName != null ? loggedByName : user.getFNumber());
+        changeRequest.setLineManagerName(dto.getLineManagerName());
+        changeRequest.setNotificationEmail(dto.getNotificationEmail()); // Save optional notification email
         
         changeRequest = changeRequestRepository.save(changeRequest);
         logService.logAction(userId, "CREATE_CHANGE_REQUEST", "CHANGE_REQUEST", changeRequest.getId(), 
@@ -105,6 +110,14 @@ public class ChangeRequestService {
     public ChangeRequestDTO updateChangeRequestStatus(Long changeRequestId, StatusUpdateDTO statusUpdate, Long adminId) {
         ChangeRequest changeRequest = changeRequestRepository.findById(changeRequestId).orElseThrow();
         User admin = userRepository.findById(adminId).orElseThrow();
+        
+        // Check if sign-off is required and not complete
+        if (!"SIGN_OFF".equals(statusUpdate.getStatus())) {
+            boolean signOffComplete = emailNotificationService.isSignOffComplete(null, changeRequestId);
+            if (!signOffComplete && emailNotificationService.getEmailNotifications(null, changeRequestId).size() > 0) {
+                throw new RuntimeException("Sign-off must be completed before updating status");
+            }
+        }
         
         String oldStatus = changeRequest.getStatus();
         changeRequest.setStatus(statusUpdate.getStatus());
@@ -171,15 +184,18 @@ public class ChangeRequestService {
         // Use loggedByName if available, otherwise fallback to F-number
         dto.setLoggedByName(changeRequest.getLoggedByName() != null ? changeRequest.getLoggedByName() : changeRequest.getLoggedBy().getFNumber());
         
-        // Get the F-number of the user who last updated the status
+        // Get the F-number of the user who last updated the status and timestamp
         List<StatusHistory> latestHistory = statusHistoryRepository.findLatestStatusUpdateByChangeRequestId(changeRequest.getId());
         if (!latestHistory.isEmpty()) {
             StatusHistory latest = latestHistory.get(0);
             if (latest.getUpdatedBy() != null) {
                 dto.setUpdatedBy(latest.getUpdatedBy().getFNumber());
             }
+            dto.setStatusUpdatedAt(latest.getCreatedAt());
         }
         
+        dto.setLineManagerName(changeRequest.getLineManagerName());
+        dto.setNotificationEmail(changeRequest.getNotificationEmail());
         dto.setCreatedAt(changeRequest.getCreatedAt());
         dto.setUpdatedAt(changeRequest.getUpdatedAt());
         

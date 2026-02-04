@@ -38,6 +38,7 @@ public class UserService {
         // Password not needed - authentication handled by LDAP
         user.setRole(User.Role.valueOf(dto.getRole()));
         user.setIsActive(dto.getIsActive() != null ? dto.getIsActive() : true);
+        user.setEmail(dto.getEmail()); // Save email
         
         user = userRepository.save(user);
         return convertToDTO(user);
@@ -53,6 +54,7 @@ public class UserService {
         User user = userRepository.findById(id).orElseThrow();
         user.setRole(User.Role.valueOf(dto.getRole()));
         user.setIsActive(dto.getIsActive());
+        user.setEmail(dto.getEmail()); // Update email
         user = userRepository.save(user);
         return convertToDTO(user);
     }
@@ -250,6 +252,7 @@ public class UserService {
         dto.setFNumber(user.getFNumber());
         dto.setRole(user.getRole().name());
         dto.setIsActive(user.getIsActive());
+        dto.setEmail(user.getEmail());
         return dto;
     }
 }

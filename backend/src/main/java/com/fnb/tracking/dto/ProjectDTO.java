@@ -10,11 +10,15 @@ public class ProjectDTO {
     private String department;
     private String branch;
     private String description;
+    private String problemStatement;
+    private String benefit;
+    private String lineManagerName;
     private String priorityLevel;
     private String status;
     private String loggedBy;
     private Long loggedById;
     private String loggedByName;
+    private String notificationEmail;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<AttachmentDTO> attachments;
@@ -24,6 +28,7 @@ public class ProjectDTO {
     private String deletionReason;
     private String rejectionReason;
     private String updatedBy;
+    private LocalDateTime statusUpdatedAt;
     
     public ProjectDTO() {}
     
@@ -40,6 +45,12 @@ public class ProjectDTO {
     public void setBranch(String branch) { this.branch = branch; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+    public String getProblemStatement() { return problemStatement; }
+    public void setProblemStatement(String problemStatement) { this.problemStatement = problemStatement; }
+    public String getBenefit() { return benefit; }
+    public void setBenefit(String benefit) { this.benefit = benefit; }
+    public String getLineManagerName() { return lineManagerName; }
+    public void setLineManagerName(String lineManagerName) { this.lineManagerName = lineManagerName; }
     public String getPriorityLevel() { return priorityLevel; }
     public void setPriorityLevel(String priorityLevel) { this.priorityLevel = priorityLevel; }
     public String getStatus() { return status; }
@@ -68,4 +79,8 @@ public class ProjectDTO {
     public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
     public String getUpdatedBy() { return updatedBy; }
     public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
+    public LocalDateTime getStatusUpdatedAt() { return statusUpdatedAt; }
+    public void setStatusUpdatedAt(LocalDateTime statusUpdatedAt) { this.statusUpdatedAt = statusUpdatedAt; }
+    public String getNotificationEmail() { return notificationEmail; }
+    public void setNotificationEmail(String notificationEmail) { this.notificationEmail = notificationEmail; }
 }

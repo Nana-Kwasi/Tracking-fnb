@@ -16,7 +16,10 @@ public class ChangeRequestDTO {
     private String loggedBy;
     private Long loggedById;
     private String loggedByName;
+    private String lineManagerName;
+    private String notificationEmail;
     private String updatedBy;
+    private LocalDateTime statusUpdatedAt;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<AttachmentDTO> attachments;
@@ -48,7 +51,11 @@ public class ChangeRequestDTO {
     public void setLoggedById(Long loggedById) { this.loggedById = loggedById; }
     public String getLoggedByName() { return loggedByName; }
     public void setLoggedByName(String loggedByName) { this.loggedByName = loggedByName; }
+    public String getLineManagerName() { return lineManagerName; }
+    public void setLineManagerName(String lineManagerName) { this.lineManagerName = lineManagerName; }
     public String getUpdatedBy() { return updatedBy; }
+    public LocalDateTime getStatusUpdatedAt() { return statusUpdatedAt; }
+    public void setStatusUpdatedAt(LocalDateTime statusUpdatedAt) { this.statusUpdatedAt = statusUpdatedAt; }
     public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
@@ -56,4 +63,6 @@ public class ChangeRequestDTO {
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
     public List<AttachmentDTO> getAttachments() { return attachments; }
     public void setAttachments(List<AttachmentDTO> attachments) { this.attachments = attachments; }
+    public String getNotificationEmail() { return notificationEmail; }
+    public void setNotificationEmail(String notificationEmail) { this.notificationEmail = notificationEmail; }
 }

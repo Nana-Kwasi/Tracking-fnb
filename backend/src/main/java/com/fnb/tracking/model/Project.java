@@ -21,6 +21,15 @@ public class Project {
     private String branch;
     private String description;
     
+    @Column(name = "problem_statement", columnDefinition = "TEXT")
+    private String problemStatement;
+    
+    @Column(name = "benefit", columnDefinition = "TEXT")
+    private String benefit;
+    
+    @Column(name = "line_manager_name")
+    private String lineManagerName;
+    
     @Enumerated(EnumType.STRING)
     @Column(name = "priority_level")
     private PriorityLevel priorityLevel;
@@ -34,6 +43,9 @@ public class Project {
     
     @Column(name = "logged_by_name")
     private String loggedByName;
+    
+    @Column(name = "notification_email")
+    private String notificationEmail; // Optional email for project notifications
     
     @Column(name = "created_at")
     private LocalDateTime createdAt;
@@ -88,6 +100,12 @@ public class Project {
     public void setBranch(String branch) { this.branch = branch; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+    public String getProblemStatement() { return problemStatement; }
+    public void setProblemStatement(String problemStatement) { this.problemStatement = problemStatement; }
+    public String getBenefit() { return benefit; }
+    public void setBenefit(String benefit) { this.benefit = benefit; }
+    public String getLineManagerName() { return lineManagerName; }
+    public void setLineManagerName(String lineManagerName) { this.lineManagerName = lineManagerName; }
     public PriorityLevel getPriorityLevel() { return priorityLevel; }
     public void setPriorityLevel(PriorityLevel priorityLevel) { this.priorityLevel = priorityLevel; }
     public String getStatus() { return status; }
@@ -112,4 +130,6 @@ public class Project {
     public void setDeletedBy(User deletedBy) { this.deletedBy = deletedBy; }
     public String getDeletionReason() { return deletionReason; }
     public void setDeletionReason(String deletionReason) { this.deletionReason = deletionReason; }
+    public String getNotificationEmail() { return notificationEmail; }
+    public void setNotificationEmail(String notificationEmail) { this.notificationEmail = notificationEmail; }
 }

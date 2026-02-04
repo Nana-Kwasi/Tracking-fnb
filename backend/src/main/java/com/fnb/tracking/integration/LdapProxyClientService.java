@@ -12,8 +12,11 @@ import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 import com.fnb.tracking.dto.api.LdapClientResponse;
 import com.fnb.tracking.dto.api.LdapClientSearchAndAuthenticateRequest;
+import com.fnb.tracking.dto.api.LdapSearchRequest;
+import com.fnb.tracking.dto.api.LdapSearchResponse;
 import com.fnb.tracking.dto.ldap.LdapAuthDataObject;
 import com.fnb.tracking.dto.ldap.LdapUserDetails;
+import java.util.List;
 
 @Service
 public class LdapProxyClientService {
@@ -28,6 +31,9 @@ public class LdapProxyClientService {
     
     @Value("${ldap.proxy.api.v2.verify-2fa}")
     private String verify2faUrl;
+    
+    @Value("${ldap.proxy.api.v2.search}")
+    private String searchUrl;
     
     private static final String X_CLIENT_SERVICE_ACCOUNT = "X-Client-Service-Account";
     
@@ -64,8 +70,6 @@ public class LdapProxyClientService {
                 .onStatus(status -> status == HttpStatus.FORBIDDEN, 
                     r -> {
                         logger.error("LDAP searchAndAuthenticate - 403 Forbidden (wrong credentials or access denied)");
-                        // 403 from LDAP during login means wrong credentials, not suspended account
-                        // Suspended accounts are checked during 2FA verification in the database
                         return Mono.error(new RuntimeException("Invalid credentials"));
                     })
                 .onStatus(HttpStatusCode::is4xxClientError, 
@@ -95,6 +99,40 @@ public class LdapProxyClientService {
                 })
                 .doOnError(error -> {
                     logger.error("LDAP searchAndAuthenticate ERROR: {}", error.getMessage(), error);
+                });
+    }
+    
+    public Mono<LdapClientResponse> searchAndAuthenticateFull(
+            LdapClientSearchAndAuthenticateRequest request,
+            @Nullable String serviceAccountHeader) {
+        
+        logger.info("=== LDAP searchAndAuthenticate API CALL (Full Response) ===");
+        logger.info("URL: {}", searchAndAuthenticateUrl);
+        logger.info("Request: {}", request);
+        
+        return webClient.post()
+                .uri(searchAndAuthenticateUrl)
+                .headers(headers -> {
+                    if (serviceAccountHeader != null && !serviceAccountHeader.isBlank()) {
+                        headers.add(X_CLIENT_SERVICE_ACCOUNT, serviceAccountHeader);
+                    }
+                })
+                .bodyValue(request)
+                .retrieve()
+                .onStatus(status -> status == HttpStatus.UNAUTHORIZED, 
+                    r -> Mono.error(new RuntimeException("Invalid credentials")))
+                .onStatus(status -> status == HttpStatus.FORBIDDEN, 
+                    r -> Mono.error(new RuntimeException("Invalid credentials")))
+                .onStatus(HttpStatusCode::is4xxClientError, 
+                    r -> Mono.error(new RuntimeException("Invalid credentials")))
+                .onStatus(HttpStatusCode::is5xxServerError, 
+                    r -> Mono.error(new RuntimeException("LDAP proxy unavailable")))
+                .bodyToMono(LdapClientResponse.class)
+                .map(response -> {
+                    if (!"000".equals(response.getStatusCode())) {
+                        throw new RuntimeException(response.getStatusMessage());
+                    }
+                    return response;
                 });
     }
     
@@ -209,6 +247,71 @@ public class LdapProxyClientService {
     
     private LdapUserDetails mapToUser(Object metaData) {
         return objectMapper.convertValue(metaData, LdapUserDetails.class);
+    }
+    
+    /**
+     * Search Active Directory user by F-number using POST /api/ldap/v2/search
+     */
+    public Mono<LdapSearchResponse> searchUser(String fNumber, @Nullable String serviceAccountHeader) {
+        logger.info("=== LDAP SEARCH API CALL ===");
+        logger.info("URL: {}", searchUrl);
+        logger.info("F-Number: {}", fNumber);
+        
+        LdapSearchRequest request = new LdapSearchRequest(fNumber, List.of());
+        logger.info("Request body - fNumber: {}, groupdn: []", fNumber);
+        
+        return webClient.post()
+                .uri(searchUrl)
+                .headers(headers -> {
+                    if (serviceAccountHeader != null && !serviceAccountHeader.isBlank()) {
+                        headers.add(X_CLIENT_SERVICE_ACCOUNT, serviceAccountHeader);
+                        logger.info("Service Account Header: {}", serviceAccountHeader);
+                    }
+                })
+                .bodyValue(request)
+                .retrieve()
+                .onStatus(HttpStatusCode::is4xxClientError, 
+                    r -> {
+                        logger.error("LDAP search - 4xx Client Error: {}", r.statusCode());
+                        return Mono.error(new RuntimeException("User not found or access denied"));
+                    })
+                .onStatus(HttpStatusCode::is5xxServerError, 
+                    r -> {
+                        logger.error("LDAP search - 5xx Server Error: {}", r.statusCode());
+                        // Try to read the response body for more details
+                        return r.bodyToMono(String.class)
+                            .defaultIfEmpty("No error body")
+                            .flatMap(errorBody -> {
+                                logger.error("LDAP search error response body: {}", errorBody);
+                                return Mono.error(new RuntimeException("LDAP proxy unavailable: " + errorBody));
+                            });
+                    })
+                .bodyToMono(String.class)
+                .doOnNext(rawResponse -> {
+                    logger.info("LDAP search RAW RESPONSE: {}", rawResponse);
+                })
+                .map(rawResponse -> {
+                    try {
+                        LdapSearchResponse response = objectMapper.readValue(rawResponse, LdapSearchResponse.class);
+                        logger.info("LDAP search PARSED - Status: {}, StatusMessage: {}, Metadata: {}", 
+                            response.getStatusCode(), 
+                            response.getStatusMessage(),
+                            response.getMetadata() != null ? "Present" : "NULL");
+                        if (response.getMetadata() != null) {
+                            logger.info("Metadata - DisplayName: {}, Email: {}, Manager: {}", 
+                                response.getMetadata().getDisplayName(),
+                                response.getMetadata().getUserPrincipalName(),
+                                response.getMetadata().getManager());
+                        }
+                        return response;
+                    } catch (Exception e) {
+                        logger.error("Failed to parse LDAP search response: {}", e.getMessage());
+                        throw new RuntimeException("Failed to parse response", e);
+                    }
+                })
+                .doOnError(error -> {
+                    logger.error("LDAP search ERROR: {}", error.getMessage(), error);
+                });
     }
 }
 

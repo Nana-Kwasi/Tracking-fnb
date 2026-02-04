@@ -16,6 +16,7 @@ public class LoginResponse {
     private String email;
     private String department;
     private String location;
+    private String manager;
     
     public LoginResponse() {}
     
@@ -46,4 +47,6 @@ public class LoginResponse {
     
     public String getLocation() { return location; }
     public void setLocation(String location) { this.location = location; }
+    public String getManager() { return manager; }
+    public void setManager(String manager) { this.manager = manager; }
 }

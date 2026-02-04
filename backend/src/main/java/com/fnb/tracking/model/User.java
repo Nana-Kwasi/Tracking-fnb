@@ -20,6 +20,9 @@ public class User {
     @Column(name = "is_active")
     private Boolean isActive = true;
     
+    @Column(name = "email")
+    private String email;
+    
     @Column(name = "created_at")
     private LocalDateTime createdAt;
     
@@ -54,4 +57,6 @@ public class User {
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
 }

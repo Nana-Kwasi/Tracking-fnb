@@ -2,7 +2,6 @@ package com.fnb.tracking.controller;
 
 import com.fnb.tracking.dto.LoginRequest;
 import com.fnb.tracking.dto.LoginResponse;
-import com.fnb.tracking.dto.Login2FARequest;
 import com.fnb.tracking.service.AuthService;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
@@ -29,7 +28,7 @@ public class AuthController {
         logger.info("Request - F-Number: {}", request.getUsername());
         try {
             LoginResponse response = authService.login(request);
-            logger.info("Login endpoint returning success - 2FA required");
+            logger.info("Login endpoint returning success - authentication complete");
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
             logger.error("Login endpoint error: {}", e.getMessage());
@@ -53,6 +52,8 @@ public class AuthController {
         }
     }
     
+    // COMMENTED OUT: 2FA verification endpoint - authentication now completes in login endpoint
+    /*
     @PostMapping("/verify-2fa")
     public ResponseEntity<?> verify2FA(@Valid @RequestBody Login2FARequest request) {
         logger.info("=== VERIFY-2FA ENDPOINT CALLED ===");
@@ -87,4 +88,5 @@ public class AuthController {
                 .body(Map.of("message", "Internal server error", "error", "INTERNAL_ERROR"));
         }
     }
+    */
 }

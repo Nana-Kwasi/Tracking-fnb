@@ -5,8 +5,10 @@ import com.fnb.tracking.dto.LoginRequest;
 import com.fnb.tracking.dto.LoginResponse;
 import com.fnb.tracking.dto.Login2FARequest;
 import com.fnb.tracking.dto.api.LdapClientSearchAndAuthenticateRequest;
+import com.fnb.tracking.dto.api.LdapSearchResponse;
 import com.fnb.tracking.dto.ldap.LdapAuthDataObject;
 import com.fnb.tracking.dto.ldap.LdapUserDetails;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fnb.tracking.integration.LdapProxyClientService;
 import com.fnb.tracking.model.User;
 import com.fnb.tracking.repository.UserRepository;
@@ -17,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.*;
 
 @Service
@@ -45,11 +48,14 @@ public class AuthService {
     @Autowired
     private LogService logService;
     
+    @Autowired
+    private ObjectMapper objectMapper;
+    
     @Value("${spring.application.name}")
     private String appName;
     
     public LoginResponse login(LoginRequest request) {
-        logger.info("=== LOGIN ATTEMPT START ===");
+        logger.info("=== LOGIN ATTEMPT START (NO 2FA) ===");
         logger.info("F-Number: {}", request.getUsername());
         logger.info("App Name: {}", appName);
         
@@ -59,7 +65,7 @@ public class AuthService {
             logger.info("Allowed Groups: {}", groupDn);
             
             logger.info("Calling LDAP searchAndAuthenticate API...");
-            // Call LDAP proxy
+            // Call LDAP proxy - this validates credentials only
             String authId = ldapProxyClientService
                     .searchAndAuthenticate(
                             new LdapClientSearchAndAuthenticateRequest(
@@ -75,33 +81,143 @@ public class AuthService {
             logger.info("LDAP searchAndAuthenticate response - authId: {}", authId);
             
             if (authId == null || authId.isEmpty()) {
-                logger.error("Authentication initiation failed - authId is null or empty");
-                // This is wrong credentials - throw a specific error that won't trigger suspended check
+                logger.error("Authentication failed - invalid credentials");
                 throw new RuntimeException("Invalid credentials");
             }
             
-            // Generate short-lived JWT bound to authId
-            Map<String, Object> claims = new HashMap<>();
-            claims.put("authId", authId);
-            String token = jwtUtil.generateToken(claims, request.getUsername(), MFA_EXPIRY_MINUTES);
-            logger.info("Generated temporary JWT token for 2FA (expires in {} minutes)", MFA_EXPIRY_MINUTES);
+            // Authentication successful - use username as F-Number
+            // Since searchAndAuthenticate only validates credentials, we use the username
+            String fNumber = request.getUsername().toLowerCase();
+            logger.info("Authentication successful - F-Number: {}", fNumber);
             
-            // Return response indicating 2FA is required
+            // Call LDAP search API to get user details
+            String displayName = null;
+            String commonName = null;
+            String email = null;
+            String location = null;
+            String businessCategory = null;
+            String manager = null;
+            
+            try {
+                logger.info("=== CALLING LDAP SEARCH API ===");
+                logger.info("F-Number: {}", fNumber);
+                LdapSearchResponse searchResponse = ldapProxyClientService.searchUser(fNumber, null)
+                        .timeout(Duration.ofSeconds(10))
+                        .block();
+                
+                logger.info("=== LDAP SEARCH API RESPONSE RECEIVED ===");
+                logger.info("Response is null: {}", searchResponse == null);
+                
+                if (searchResponse != null) {
+                    logger.info("Response Status Code: {}", searchResponse.getStatusCode());
+                    logger.info("Response Status Message: {}", searchResponse.getStatusMessage());
+                    logger.info("Metadata is null: {}", searchResponse.getMetadata() == null);
+                    // Log the full response for debugging
+                    try {
+                        logger.info("Full Response Object: {}", objectMapper.writeValueAsString(searchResponse));
+                    } catch (Exception e) {
+                        logger.warn("Could not serialize response: {}", e.getMessage());
+                    }
+                }
+                
+                // LDAP APIs return "000" for success, not "200"
+                if (searchResponse != null && "000".equals(searchResponse.getStatusCode()) 
+                        && searchResponse.getMetadata() != null) {
+                    LdapSearchResponse.Metadata metadata = searchResponse.getMetadata();
+                    displayName = metadata.getDisplayName();
+                    commonName = metadata.getCommonName();
+                    // Use mail field if available, otherwise use userPrincipalName
+                    email = metadata.getMail() != null ? metadata.getMail() : metadata.getUserPrincipalName();
+                    location = metadata.getLocation();
+                    businessCategory = metadata.getBusinessCategory();
+                    manager = metadata.getManager();
+                    
+                    logger.info("=== LDAP SEARCH SUCCESS ===");
+                    logger.info("DisplayName: {}", displayName);
+                    logger.info("CommonName: {}", commonName);
+                    logger.info("Email: {}", email);
+                    logger.info("Location: {}", location);
+                    logger.info("BusinessCategory: {}", businessCategory);
+                    logger.info("Manager: {}", manager);
+                } else {
+                    if (searchResponse == null) {
+                        logger.warn("LDAP search returned null response");
+                    } else if (!"000".equals(searchResponse.getStatusCode())) {
+                        logger.warn("LDAP search returned non-success status: {} (expected 000)", searchResponse.getStatusCode());
+                    } else {
+                        logger.warn("LDAP search returned null metadata despite success status");
+                    }
+                }
+            } catch (Exception e) {
+                logger.error("=== LDAP SEARCH API FAILED ===");
+                logger.error("Exception type: {}", e.getClass().getName());
+                logger.error("Exception message: {}", e.getMessage());
+                logger.error("Exception stack trace:", e);
+                // Continue with login even if search fails
+            }
+            
+            // Check users table to get role
+            String role = resolveRoleFromDatabase(fNumber);
+            logger.info("User role from database: {}", role);
+            
+            // Generate final session JWT
+            Map<String, Object> sessionClaims = new HashMap<>();
+            sessionClaims.put("fNumber", fNumber);
+            sessionClaims.put("role", role);
+            if (displayName != null) sessionClaims.put("displayName", displayName);
+            if (commonName != null) sessionClaims.put("commonName", commonName);
+            if (email != null) sessionClaims.put("email", email);
+            if (location != null) sessionClaims.put("location", location);
+            if (businessCategory != null) sessionClaims.put("department", businessCategory);
+            if (manager != null) sessionClaims.put("manager", manager);
+            
+            String finalToken = jwtUtil.generateToken(sessionClaims, fNumber.toUpperCase(), LOGIN_EXPIRY_MINUTES);
+            logger.info("Generated final session JWT token (expires in {} minutes)", LOGIN_EXPIRY_MINUTES);
+            
+            // Create final login response with LDAP metadata
             LoginResponse response = new LoginResponse();
-            response.setToken(token);
-            response.setFNumber(request.getUsername());
-            response.setRole("PENDING_2FA");
-            logger.info("=== LOGIN ATTEMPT SUCCESS - 2FA REQUIRED ===");
+            response.setToken(finalToken);
+            response.setFNumber(fNumber);
+            response.setRole(role);
+            response.setDisplayName(displayName);
+            response.setCommonName(commonName);
+            response.setEmail(email);
+            response.setLocation(location);
+            response.setDepartment(businessCategory);
+            response.setManager(manager);
+            
+            // Log successful login
+            try {
+                Optional<User> userOpt = userRepository.findByFNumber(fNumber);
+                if (userOpt.isPresent()) {
+                    User user = userOpt.get();
+                    logService.logAction(
+                        user.getId(),
+                        "LOGIN",
+                        "USER",
+                        user.getId(),
+                        String.format("User %s (%s) logged in successfully", displayName != null ? displayName : fNumber, fNumber),
+                        null
+                    );
+                    logger.info("Login action logged for user ID: {}", user.getId());
+                } else {
+                    logger.warn("User not found in database for F-Number: {}, cannot log login action", fNumber);
+                }
+            } catch (Exception e) {
+                logger.error("Failed to log login action: {}", e.getMessage(), e);
+            }
+            
+            logger.info("=== LOGIN SUCCESS - USER AUTHENTICATED ===");
+            logger.info("User authenticated: F-Number={}, Role={}, DisplayName={}, Email={}, Manager={}", 
+                fNumber, role, displayName, email, manager);
             return response;
         } catch (RuntimeException e) {
             logger.error("=== LOGIN ATTEMPT FAILED ===");
             logger.error("Error during login: {}", e.getMessage(), e);
-            // Re-throw as-is - let controller handle it
             throw e;
         } catch (Exception e) {
             logger.error("=== LOGIN ATTEMPT FAILED (Unexpected Error) ===");
             logger.error("Unexpected error during login: {}", e.getMessage(), e);
-            // Wrap unexpected errors
             throw new RuntimeException("Login failed: " + e.getMessage(), e);
         }
     }
@@ -186,16 +302,42 @@ public class AuthService {
             String normalizedStatus = status.trim();
             logger.info("Normalized Status: '{}'", normalizedStatus);
             
-            // Handle failed states - do not authenticate
+            // Handle failed states - but check if it's a "consumed" error that might be early expiration
             if (FAILED_AUTH_STATUSES.contains(normalizedStatus)) {
                 logger.warn("2FA verification failed - Status: '{}', Message: {}, Payload: {}", 
                     normalizedStatus, authData.getStatusMessage(), authData.getPayload() != null ? "Present" : "NULL");
                 
-                // Check if the failure is due to ALREADY_CONSUMED (might happen when 2FA is disabled)
+                // Check if the failure is due to ALREADY_CONSUMED or expired
                 String statusMessage = authData.getStatusMessage();
                 boolean isAlreadyConsumed = (statusMessage != null && statusMessage.contains("ALREADY_CONSUMED")) ||
                                            (authData.getPayload() == null && "001".equals(normalizedStatus));
                 
+                // Check token age - if token was just created (within first 30 seconds), treat consumed as "pending"
+                // This handles cases where LDAP authId expires quickly but user hasn't approved yet
+                long tokenAgeSeconds = 0;
+                try {
+                    var tokenClaims = jwtUtil.extractAllClaims(request.getToken());
+                    Date issuedAt = tokenClaims.getIssuedAt();
+                    if (issuedAt != null) {
+                        tokenAgeSeconds = (System.currentTimeMillis() - issuedAt.getTime()) / 1000;
+                        logger.info("Token age: {} seconds", tokenAgeSeconds);
+                    }
+                } catch (Exception e) {
+                    logger.warn("Could not determine token age: {}", e.getMessage());
+                }
+                
+                // If consumed/expired error occurs very early (within 30 seconds), treat as pending
+                // This allows polling to continue - user might approve later
+                if (isAlreadyConsumed && tokenAgeSeconds < 30 && authData.getPayload() == null) {
+                    logger.info("Consumed/expired error detected early ({}s) with no payload - treating as pending to allow polling", tokenAgeSeconds);
+                    LoginResponse response = new LoginResponse();
+                    response.setToken(request.getToken());
+                    response.setFNumber(tokenFNumber);
+                    response.setRole("PENDING_2FA");
+                    return response;
+                }
+                
+                // Otherwise, it's a real failure
                 String errorMessage;
                 if (isAlreadyConsumed) {
                     // Provide a more helpful message for ALREADY_CONSUMED errors
@@ -279,9 +421,10 @@ public class AuthService {
             // Extract and log LDAP user metadata
             String displayName = ldapUser.getDisplayName();
             String commonName = ldapUser.getCommonName();
-            String email = ldapUser.getMail();
+            String email = ldapUser.getMail() != null ? ldapUser.getMail() : ldapUser.getUserPrincipalName();
             String location = ldapUser.getLocation();
             String businessCategory = ldapUser.getBusinessCategory();
+            String manager = ldapUser.getManager();
             
             logger.info("=== LDAP USER METADATA ===");
             logger.info("Display Name: {}", displayName != null ? displayName : "N/A");
@@ -289,15 +432,8 @@ public class AuthService {
             logger.info("Email: {}", email != null ? email : "N/A");
             logger.info("Location: {}", location != null ? location : "N/A");
             logger.info("Business Category: {}", businessCategory != null ? businessCategory : "N/A");
+            logger.info("Manager: {}", manager != null ? manager : "N/A");
             logger.info("User Principal Name: {}", ldapUser.getUserPrincipalName() != null ? ldapUser.getUserPrincipalName() : "N/A");
-            logger.info("Distinguished Name: {}", ldapUser.getDistinguishedName() != null ? ldapUser.getDistinguishedName() : "N/A");
-            logger.info("Surname: {}", ldapUser.getSurname() != null ? ldapUser.getSurname() : "N/A");
-            logger.info("Other Names: {}", ldapUser.getOtherNames() != null ? ldapUser.getOtherNames() : "N/A");
-            logger.info("Mobile: {}", ldapUser.getMobile() != null ? ldapUser.getMobile() : "N/A");
-            logger.info("Employee Type: {}", ldapUser.getEmployeeType() != null ? ldapUser.getEmployeeType() : "N/A");
-            logger.info("Manager: {}", ldapUser.getManager() != null ? ldapUser.getManager() : "N/A");
-            logger.info("Member Of: {}", ldapUser.getMemberOf() != null ? ldapUser.getMemberOf() : "N/A");
-            logger.info("Permissions: {}", ldapUser.getPermissions() != null ? ldapUser.getPermissions() : "N/A");
             logger.info("==========================");
             
             // Check users table to get role
@@ -315,6 +451,7 @@ public class AuthService {
             if (email != null) sessionClaims.put("email", email);
             if (location != null) sessionClaims.put("location", location);
             if (businessCategory != null) sessionClaims.put("department", businessCategory);
+            if (manager != null) sessionClaims.put("manager", manager);
             
             String finalToken = jwtUtil.generateToken(sessionClaims, fNumber.toUpperCase(), LOGIN_EXPIRY_MINUTES);
             logger.info("Generated final session JWT token (expires in {} minutes)", LOGIN_EXPIRY_MINUTES);
@@ -329,6 +466,7 @@ public class AuthService {
             response.setEmail(email);
             response.setLocation(location);
             response.setDepartment(businessCategory);
+            response.setManager(manager);
             
             // Log successful login
             try {

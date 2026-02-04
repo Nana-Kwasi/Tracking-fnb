@@ -37,6 +37,12 @@ public class ChangeRequest {
     @Column(name = "logged_by_name")
     private String loggedByName;
     
+    @Column(name = "line_manager_name")
+    private String lineManagerName;
+    
+    @Column(name = "notification_email")
+    private String notificationEmail; // Optional email for change request notifications
+    
     @Column(name = "created_at")
     private LocalDateTime createdAt;
     
@@ -76,10 +82,14 @@ public class ChangeRequest {
     public void setLoggedBy(User loggedBy) { this.loggedBy = loggedBy; }
     public String getLoggedByName() { return loggedByName; }
     public void setLoggedByName(String loggedByName) { this.loggedByName = loggedByName; }
+    public String getLineManagerName() { return lineManagerName; }
+    public void setLineManagerName(String lineManagerName) { this.lineManagerName = lineManagerName; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
     public List<Attachment> getAttachments() { return attachments; }
     public void setAttachments(List<Attachment> attachments) { this.attachments = attachments; }
+    public String getNotificationEmail() { return notificationEmail; }
+    public void setNotificationEmail(String notificationEmail) { this.notificationEmail = notificationEmail; }
 }
