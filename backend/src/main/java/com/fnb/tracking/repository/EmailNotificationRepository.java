@@ -35,16 +35,18 @@ public interface EmailNotificationRepository extends JpaRepository<EmailNotifica
     @Query("SELECT e FROM EmailNotification e WHERE e.changeRequest.id = :changeRequestId AND e.sequenceNumber = :sequenceNumber")
     Optional<EmailNotification> findByChangeRequestIdAndSequence(@Param("changeRequestId") Long changeRequestId, @Param("sequenceNumber") Integer sequenceNumber);
     
-    @Query("SELECT COUNT(e) FROM EmailNotification e WHERE e.project.id = :projectId AND e.emailStatus = 'RESPONDED'")
+    // Count only SIGN_OFF approval emails that have been responded to
+    @Query("SELECT COUNT(e) FROM EmailNotification e WHERE e.project.id = :projectId AND e.emailStatus = 'RESPONDED' AND (e.emailType = 'SIGN_OFF' OR e.emailType = 'APPROVAL' OR e.emailType = 'REPLY' OR e.approvalRequestId IS NOT NULL)")
     Long countRespondedByProjectId(@Param("projectId") Long projectId);
     
-    @Query("SELECT COUNT(e) FROM EmailNotification e WHERE e.changeRequest.id = :changeRequestId AND e.emailStatus = 'RESPONDED'")
+    @Query("SELECT COUNT(e) FROM EmailNotification e WHERE e.changeRequest.id = :changeRequestId AND e.emailStatus = 'RESPONDED' AND (e.emailType = 'SIGN_OFF' OR e.emailType = 'APPROVAL' OR e.emailType = 'REPLY' OR e.approvalRequestId IS NOT NULL)")
     Long countRespondedByChangeRequestId(@Param("changeRequestId") Long changeRequestId);
     
-    @Query("SELECT COUNT(e) FROM EmailNotification e WHERE e.project.id = :projectId")
+    // Count only SIGN_OFF approval emails (exclude notification emails like MESSAGE, THANK_YOU)
+    @Query("SELECT COUNT(e) FROM EmailNotification e WHERE e.project.id = :projectId AND (e.emailType = 'SIGN_OFF' OR e.emailType = 'APPROVAL' OR e.emailType = 'REPLY' OR e.approvalRequestId IS NOT NULL)")
     Long countByProjectId(@Param("projectId") Long projectId);
     
-    @Query("SELECT COUNT(e) FROM EmailNotification e WHERE e.changeRequest.id = :changeRequestId")
+    @Query("SELECT COUNT(e) FROM EmailNotification e WHERE e.changeRequest.id = :changeRequestId AND (e.emailType = 'SIGN_OFF' OR e.emailType = 'APPROVAL' OR e.emailType = 'REPLY' OR e.approvalRequestId IS NOT NULL)")
     Long countByChangeRequestId(@Param("changeRequestId") Long changeRequestId);
     
     @Query("SELECT e FROM EmailNotification e WHERE e.emailStatus IN ('PENDING', 'SENT') ORDER BY e.createdAt ASC")

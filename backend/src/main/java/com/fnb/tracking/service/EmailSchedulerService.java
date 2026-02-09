@@ -23,21 +23,19 @@ public class EmailSchedulerService {
     private EmailNotificationService emailNotificationService;
     
     /**
-     * Fetch and process email responses every 1 minute
-     * Fixed delay of 60 seconds (60000 milliseconds)
+     * Fetch and process UNPROCESSED email responses every 5 minutes
+     * Fixed delay of 300 seconds (300000 milliseconds)
      */
-    @Scheduled(fixedDelay = 60000) // 1 minute = 60000 milliseconds
+    @Scheduled(fixedDelay = 300000) // 5 minutes = 300000 milliseconds
     public void fetchAndProcessEmailResponses() {
-        logger.error("=== SCHEDULED TASK: Fetching email responses ===");
+        logger.info("=== SCHEDULED TASK: Fetching UNPROCESSED email responses ===");
         
         try {
-            // Fetch UNPROCESSED messages first (these need to be acknowledged after processing)
+            // Only fetch UNPROCESSED emails - these are replies that need to be processed
+            logger.info("=== Fetching UNPROCESSED messages ===");
             processMessagesByStatus("UNPROCESSED", true);
             
-            // Also fetch PROCESSED messages to update our database (these are already acknowledged)
-            processMessagesByStatus("PROCESSED", false);
-            
-            logger.error("=== SCHEDULED TASK: Completed processing email responses ===");
+            logger.info("=== SCHEDULED TASK: Completed processing email responses ===");
             
         } catch (Exception e) {
             logger.error("Error in scheduled email fetch task: {}", e.getMessage(), e);
@@ -51,7 +49,7 @@ public class EmailSchedulerService {
      */
     private void processMessagesByStatus(String status, boolean shouldAcknowledge) {
         try {
-            logger.error("Fetching {} messages...", status);
+            logger.error("=== FETCHING {} MESSAGES ===", status);
             
             @SuppressWarnings("unchecked")
             Map<String, Object> response = emailServiceClient.fetchMessages(status, 1, 100)
@@ -59,14 +57,19 @@ public class EmailSchedulerService {
                     .block();
             
             if (response == null || response.isEmpty()) {
-                logger.error("No {} messages found", status);
+                logger.error("=== NO {} MESSAGES FOUND (response is null or empty) ===", status);
                 return;
             }
+            
+            String statusCode = getStringValue(response, "statusCode", "statuscode", "STATUSCODE");
+            String statusMessage = getStringValue(response, "statusMessage", "statusmessage", "STATUSMESSAGE");
+            logger.error("Response statusCode: {}, statusMessage: {}", statusCode, statusMessage);
             
             // Extract records from response
             Object recordsObj = response.get("records");
             if (recordsObj == null) {
-                logger.error("No records in {} response", status);
+                logger.error("=== NO RECORDS IN {} RESPONSE ===", status);
+                logger.error("Response keys: {}", response.keySet());
                 return;
             }
             
@@ -74,11 +77,21 @@ public class EmailSchedulerService {
             List<Map<String, Object>> records = (List<Map<String, Object>>) recordsObj;
             
             if (records == null || records.isEmpty()) {
-                logger.error("Records list is empty for {} status", status);
+                logger.error("=== RECORDS LIST IS EMPTY FOR {} STATUS ===", status);
                 return;
             }
             
-            logger.error("Found {} {} email responses", records.size(), status);
+            logger.error("=== FOUND {} {} EMAIL RESPONSES ===", records.size(), status);
+            
+            // Log first few records for debugging
+            int logCount = Math.min(3, records.size());
+            for (int i = 0; i < logCount; i++) {
+                Map<String, Object> record = records.get(i);
+                String eid = getStringValue(record, "eid", "id", "EID", "ID");
+                String toEmail = getStringValue(record, "toEmail", "toemail", "TOEMAIL");
+                String approvalRequestId = getStringValue(record, "approvalRequestId", "approvalRequestId");
+                logger.error("Record {}: EID={}, ToEmail={}, ApprovalRequestId={}", i+1, eid, toEmail, approvalRequestId);
+            }
             
             // Process each response
             for (Map<String, Object> record : records) {
@@ -117,12 +130,9 @@ public class EmailSchedulerService {
             logger.error("EmailStatus: {}", emailStatus);
             logger.error("ShouldAcknowledge: {}", shouldAcknowledge);
             
-            // Process the response and update database (extract all fields)
-            emailNotificationService.processFetchedResponses(List.of(record));
-            
-            // Only acknowledge if this is an UNPROCESSED message
+            // STEP 1: Acknowledge FIRST using eid (before processing)
             if (shouldAcknowledge) {
-                logger.error("Acknowledging message with EID: {}", eid);
+                logger.error("Acknowledging message with EID: {} (FIRST STEP)", eid);
                 
                 // Acknowledge the message using eid
                 // This changes status from UNPROCESSED to PROCESSED in the email service
@@ -140,6 +150,9 @@ public class EmailSchedulerService {
             } else {
                 logger.error("Skipping acknowledgment for EID: {} (already PROCESSED)", eid);
             }
+            
+            // STEP 2: Process the response and update database (extract decision/remark and update status)
+            emailNotificationService.processFetchedResponses(List.of(record));
             
             logger.error("=== COMPLETED PROCESSING EMAIL RESPONSE ===");
             

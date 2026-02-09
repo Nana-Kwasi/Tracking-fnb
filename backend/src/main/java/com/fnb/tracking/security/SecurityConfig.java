@@ -30,8 +30,9 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/auth/**").permitAll()
-                .requestMatchers("/api/files/view/**", "/api/files/download/**").permitAll()
+                .requestMatchers("/project-tracker/api/auth/**", "/api/auth/**").permitAll()
+                .requestMatchers("/project-tracker/api/files/view/**", "/project-tracker/api/files/download/**", 
+                                 "/api/files/view/**", "/api/files/download/**").permitAll()
                 .anyRequest().authenticated()
             );
         

@@ -20,9 +20,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 public class ChangeRequestService {
+    private static final Logger logger = LoggerFactory.getLogger(ChangeRequestService.class);
     @Autowired
     private ChangeRequestRepository changeRequestRepository;
     
@@ -78,6 +81,19 @@ public class ChangeRequestService {
         changeRequest = changeRequestRepository.save(changeRequest);
         logService.logAction(userId, "CREATE_CHANGE_REQUEST", "CHANGE_REQUEST", changeRequest.getId(), 
             "Created change request: " + changeRequestId + " for project: " + project.getProjectId(), null);
+        
+        // Send email notification to admin about new change request
+        try {
+            logger.info("=== SENDING CHANGE REQUEST NOTIFICATION TO ADMIN ===");
+            logger.info("Change Request ID: {}", changeRequestId);
+            emailNotificationService.sendNewChangeRequestNotificationToAdmin(changeRequest, user);
+            logger.info("Change request notification sent successfully");
+        } catch (Exception e) {
+            // Log error but don't fail change request creation
+            logger.error("=== FAILED TO SEND CHANGE REQUEST NOTIFICATION ===");
+            logger.error("Change Request ID: {}", changeRequestId);
+            logger.error("Exception: {}", e.getMessage(), e);
+        }
         
         return convertToDTO(changeRequest);
     }
@@ -141,6 +157,30 @@ public class ChangeRequestService {
             "STATUS_UPDATE",
             "Change request for project " + changeRequest.getProject().getProjectId() + " status updated to " + statusUpdate.getStatus()
         );
+        
+        // Send notification email to user about change request update (only if status is not SIGN_OFF)
+        // SIGN_OFF status update happens after emails are sent, so we skip notification for that
+        if (!"SIGN_OFF".equals(statusUpdate.getStatus())) {
+            try {
+                logger.info("=== SENDING CHANGE REQUEST UPDATE NOTIFICATION TO USER ===");
+                logger.info("Change Request ID: {}", changeRequestId);
+                logger.info("Status changed from {} to {}", oldStatus, statusUpdate.getStatus());
+                
+                String updateDetails = "Status changed from " + oldStatus + " to " + statusUpdate.getStatus();
+                if ("REJECTED".equals(statusUpdate.getStatus()) && statusUpdate.getRejectionReason() != null) {
+                    updateDetails += "\nRejection Reason: " + statusUpdate.getRejectionReason();
+                }
+                emailNotificationService.sendChangeRequestUpdateNotificationToUser(changeRequest, admin, updateDetails);
+                logger.info("Change request update notification sent successfully");
+            } catch (Exception e) {
+                // Log error but don't fail status update
+                logger.error("=== FAILED TO SEND CHANGE REQUEST UPDATE NOTIFICATION ===");
+                logger.error("Change Request ID: {}", changeRequestId);
+                logger.error("Exception: {}", e.getMessage(), e);
+            }
+        } else {
+            logger.info("Skipping change request update notification for SIGN_OFF status (emails already sent)");
+        }
         
         logService.logAction(adminId, "UPDATE_STATUS", "CHANGE_REQUEST", changeRequestId, 
             "Updated change request status from " + oldStatus + " to " + statusUpdate.getStatus(), null);

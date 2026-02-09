@@ -286,22 +286,8 @@ public class ProjectService {
             logger.info("Skipping project update notification for SIGN_OFF status (emails already sent)");
         }
         
-        // If project is approved (status changed to ACCEPTED or similar), send thank you emails
-        if (("ACCEPTED".equals(statusUpdate.getStatus()) || "APPROVED".equalsIgnoreCase(statusUpdate.getStatus())) 
-                && !oldStatus.equals(statusUpdate.getStatus())) {
-            try {
-                logger.info("=== SENDING THANK YOU EMAILS TO APPROVERS ===");
-                logger.info("Project ID: {}", projectId);
-                logger.info("Status changed to: {}", statusUpdate.getStatus());
-                emailNotificationService.sendThankYouEmailToApprovers(projectId);
-                logger.info("Thank you emails sent successfully");
-            } catch (Exception e) {
-                // Log error but don't fail status update
-                logger.error("=== FAILED TO SEND THANK YOU EMAILS ===");
-                logger.error("Project ID: {}", projectId);
-                logger.error("Exception: {}", e.getMessage(), e);
-            }
-        }
+        // Note: Thank you emails are sent automatically when approval responses are received
+        // via the scheduled email fetching task, not when project status is updated
         
         logger.info("Logging status update action...");
         logService.logAction(adminId, "UPDATE_STATUS", "PROJECT", projectId, 
