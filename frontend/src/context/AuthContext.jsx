@@ -90,7 +90,7 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('user', JSON.stringify(userData))
       api.defaults.headers.common['Authorization'] = `Bearer ${token}`
       setUser(userData)
-      window.location.href = '/dashboard' // Force navigation
+      window.location.href = '/project-tracker/dashboard' 
       return { success: true }
     } catch (error) {
       console.error('Login error:', error)

@@ -105,7 +105,7 @@ const LogProject = () => {
   }
 
   const handleViewFile = (fileId) => {
-    window.open(`http://localhost:8080/api/files/view/${fileId}`, '_blank')
+    window.open(`http://localhost:5050/project-tracker/api/files/view/${fileId}`, '_blank')
   }
 
   return (

@@ -18,7 +18,7 @@ function App() {
   return (
     <AuthProvider>
       <ToastProvider>
-        <Router>
+        <Router basename="/project-tracker">
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route element={<PrivateRoute><Layout /></PrivateRoute>}>
@@ -31,7 +31,7 @@ function App() {
               <Route path="/reports" element={<Reports />} />
               <Route path="/logs" element={<Logs />} />
             </Route>
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/" element={<Navigate to="/login" replace />} />
           </Routes>
         </Router>
       </ToastProvider>

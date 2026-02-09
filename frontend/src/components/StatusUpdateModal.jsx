@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import api from '../services/api'
 import { useToast } from '../context/ToastContext'
 import Spinner from './Spinner'
@@ -18,6 +18,40 @@ const StatusUpdateModal = ({ id, isChangeRequest, onClose, onSuccess, signOffCom
   const [emails, setEmails] = useState([''])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [hasPendingEmails, setHasPendingEmails] = useState(false)
+  const [emailNotifications, setEmailNotifications] = useState([])
+  const [checkingEmails, setCheckingEmails] = useState(true)
+
+  useEffect(() => {
+    // Check if email approvals are already initiated
+    const checkEmailApprovals = async () => {
+      try {
+        const endpoint = isChangeRequest
+          ? `/api/change-requests/${id}/sign-off/status`
+          : `/api/projects/${id}/sign-off/status`
+        
+        const response = await api.get(endpoint)
+        const notifications = response.data?.notifications || []
+        setEmailNotifications(notifications)
+        
+        // Check if there are any pending or sent emails (waiting for approval)
+        const hasPending = notifications.some(n => 
+          n.emailStatus === 'PENDING' || n.emailStatus === 'SENT'
+        )
+        setHasPendingEmails(hasPending)
+      } catch (error) {
+        // If endpoint doesn't exist or returns 404, no emails have been sent yet
+        setHasPendingEmails(false)
+        setEmailNotifications([])
+      } finally {
+        setCheckingEmails(false)
+      }
+    }
+    
+    if (id) {
+      checkEmailApprovals()
+    }
+  }, [id, isChangeRequest])
 
   const handleClose = () => {
     setStatus('')
@@ -25,6 +59,8 @@ const StatusUpdateModal = ({ id, isChangeRequest, onClose, onSuccess, signOffCom
     setEmails([''])
     setError('')
     setLoading(false)
+    setHasPendingEmails(false)
+    setEmailNotifications([])
     onClose()
   }
 
@@ -47,6 +83,13 @@ const StatusUpdateModal = ({ id, isChangeRequest, onClose, onSuccess, signOffCom
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    
+    // Prevent initiating if emails are already pending
+    if (status === 'SIGN_OFF' && hasPendingEmails) {
+      setError('Email approvals have already been initiated for this ' + (isChangeRequest ? 'change request' : 'project') + '. Please wait for responses.')
+      return
+    }
+    
     setLoading(true)
     setError('')
     
@@ -273,94 +316,165 @@ const StatusUpdateModal = ({ id, isChangeRequest, onClose, onSuccess, signOffCom
           <button className="close-button" onClick={handleClose}>×</button>
         </div>
         <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label>Status *</label>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              required
-            >
-              <option value="">Select Status</option>
-              {STATUS_OPTIONS.map((opt) => {
-                // If sign-off is not complete, only allow SIGN_OFF status
-                // If sign-off is complete, fade out SIGN_OFF option
-                const isDisabled = !signOffComplete && opt !== 'SIGN_OFF'
-                const isSignOffFaded = signOffComplete && opt === 'SIGN_OFF'
-                return (
-                  <option 
-                    key={opt} 
-                    value={opt}
-                    disabled={isDisabled || isSignOffFaded}
-                    style={
-                      isDisabled 
-                        ? { color: '#999', backgroundColor: '#f5f5f5' } 
-                        : isSignOffFaded
-                        ? { color: '#ccc', backgroundColor: '#f9f9f9', opacity: 0.5 }
-                        : {}
-                    }
-                  >
-                    {opt.replace(/_/g, ' ')}
-                  </option>
-                )
-              })}
-            </select>
-            {!signOffComplete && (
-              <p style={{ fontSize: '12px', color: '#ff9800', marginTop: '5px' }}>
-                ⚠️ Sign-off must be completed before updating to other statuses
-              </p>
-            )}
-          </div>
-          {status === 'SIGN_OFF' && (
-            <div className="form-group">
-              <label>Email Addresses *</label>
-              <p style={{ fontSize: '12px', color: '#666', marginBottom: '10px' }}>
-                Enter email addresses of reviewers who need to sign off on this {isChangeRequest ? 'change request' : 'project'}
-              </p>
-              {emails.map((email, index) => (
-                <div key={index} style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => handleEmailChange(index, e.target.value)}
-                    placeholder="reviewer@example.com"
-                    style={{ flex: 1, padding: '8px', border: '1px solid #ddd', borderRadius: '4px' }}
-                    required={index === 0}
-                  />
-                  {emails.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeEmailField(index)}
-                      style={{
-                        padding: '8px 12px',
-                        backgroundColor: '#dc3545',
-                        color: 'white',
-                        border: 'none',
-                        borderRadius: '4px',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      Remove
-                    </button>
+          {checkingEmails ? (
+            <div style={{ textAlign: 'center', padding: '2rem' }}>
+              <Spinner size="small" />
+              <p style={{ marginTop: '1rem', color: '#666' }}>Checking email approval status...</p>
+            </div>
+          ) : (
+            <>
+              {hasPendingEmails && (
+                <div style={{
+                  padding: '16px',
+                  backgroundColor: '#e3f2fd',
+                  border: '2px solid #2196f3',
+                  borderRadius: '8px',
+                  marginBottom: '20px',
+                  boxShadow: '0 2px 4px rgba(33, 150, 243, 0.2)'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+                    <span style={{ fontSize: '24px', lineHeight: '1' }}>📧</span>
+                    <div style={{ flex: 1 }}>
+                      <h3 style={{ 
+                        margin: '0 0 8px 0', 
+                        color: '#1976d2', 
+                        fontSize: '16px',
+                        fontWeight: '600'
+                      }}>
+                        Email Approval Already Initiated
+                      </h3>
+                      <p style={{ 
+                        margin: '0', 
+                        color: '#424242', 
+                        fontSize: '14px',
+                        lineHeight: '1.5'
+                      }}>
+                        Email approval requests have already been sent for this {isChangeRequest ? 'change request' : 'project'}. 
+                        {emailNotifications.length > 0 && (
+                          <span style={{ display: 'block', marginTop: '8px', fontWeight: '500' }}>
+                            {emailNotifications.filter(n => n.emailStatus === 'PENDING' || n.emailStatus === 'SENT').length} email(s) are currently waiting for approval responses.
+                          </span>
+                        )}
+                        <span style={{ display: 'block', marginTop: '8px', fontSize: '13px', color: '#666' }}>
+                          Please wait for reviewers to respond before initiating new approval requests.
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+              <div className="form-group">
+                <label>Status *</label>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                  required
+                  disabled={hasPendingEmails && status === ''}
+                >
+                  <option value="">Select Status</option>
+                  {STATUS_OPTIONS.map((opt) => {
+                    // If sign-off is not complete, only allow SIGN_OFF status
+                    // If sign-off is complete, fade out SIGN_OFF option
+                    // If emails are pending, disable SIGN_OFF option
+                    const isDisabled = (!signOffComplete && opt !== 'SIGN_OFF') || (hasPendingEmails && opt === 'SIGN_OFF')
+                    const isSignOffFaded = signOffComplete && opt === 'SIGN_OFF'
+                    return (
+                      <option 
+                        key={opt} 
+                        value={opt}
+                        disabled={isDisabled || isSignOffFaded}
+                        style={
+                          isDisabled 
+                            ? { color: '#999', backgroundColor: '#f5f5f5' } 
+                            : isSignOffFaded
+                            ? { color: '#ccc', backgroundColor: '#f9f9f9', opacity: 0.5 }
+                            : {}
+                        }
+                      >
+                        {opt.replace(/_/g, ' ')}
+                      </option>
+                    )
+                  })}
+                </select>
+                {!signOffComplete && (
+                  <p style={{ fontSize: '12px', color: '#ff9800', marginTop: '5px' }}>
+                    ⚠️ Sign-off must be completed before updating to other statuses
+                  </p>
+                )}
+                {hasPendingEmails && (
+                  <p style={{ fontSize: '12px', color: '#2196f3', marginTop: '5px' }}>
+                    ℹ️ Sign-off option is disabled because email approvals are already in progress
+                  </p>
+                )}
+              </div>
+                  {status === 'SIGN_OFF' && (
+                <div className="form-group">
+                  {hasPendingEmails ? (
+                    <div style={{
+                      padding: '12px',
+                      backgroundColor: '#fff3cd',
+                      border: '1px solid #ffc107',
+                      borderRadius: '4px',
+                      marginBottom: '16px'
+                    }}>
+                      <p style={{ margin: '0', color: '#856404', fontSize: '14px' }}>
+                        <strong>⚠️ Cannot initiate new approval emails</strong><br />
+                        Email approvals are already in progress. Please wait for responses before sending new requests.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <label>Email Addresses *</label>
+                      <p style={{ fontSize: '12px', color: '#666', marginBottom: '10px' }}>
+                        Enter email addresses of reviewers who need to sign off on this {isChangeRequest ? 'change request' : 'project'}
+                      </p>
+                      {emails.map((email, index) => (
+                        <div key={index} style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+                          <input
+                            type="email"
+                            value={email}
+                            onChange={(e) => handleEmailChange(index, e.target.value)}
+                            placeholder="reviewer@example.com"
+                            style={{ flex: 1, padding: '8px', border: '1px solid #ddd', borderRadius: '4px' }}
+                            required={index === 0}
+                          />
+                          {emails.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => removeEmailField(index)}
+                              style={{
+                                padding: '8px 12px',
+                                backgroundColor: '#dc3545',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: '4px',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={addEmailField}
+                        style={{
+                          marginTop: '10px',
+                          padding: '8px 16px',
+                          backgroundColor: '#00A8A8',
+                          color: 'white',
+                          border: 'none',
+                          borderRadius: '4px',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        + Add Another Email
+                      </button>
+                    </>
                   )}
                 </div>
-              ))}
-              <button
-                type="button"
-                onClick={addEmailField}
-                style={{
-                  marginTop: '10px',
-                  padding: '8px 16px',
-                  backgroundColor: '#00A8A8',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '4px',
-                  cursor: 'pointer'
-                }}
-              >
-                + Add Another Email
-              </button>
-            </div>
-          )}
+              )}
           {status === 'REJECTED' && (
             <div className="form-group">
               <label>Reason for Rejection *</label>
@@ -373,19 +487,24 @@ const StatusUpdateModal = ({ id, isChangeRequest, onClose, onSuccess, signOffCom
               />
             </div>
           )}
-          {error && <div className="error-message">{error}</div>}
-          <div className="modal-actions">
-            <button type="button" onClick={handleClose}>Cancel</button>
-            <button type="submit" disabled={loading}>
-              {loading ? (
-                <>
-                  <Spinner size="small" /> Updating...
-                </>
-              ) : (
-                'Update Status'
-              )}
-            </button>
-          </div>
+              {error && <div className="error-message">{error}</div>}
+              <div className="modal-actions">
+                <button type="button" onClick={handleClose}>Cancel</button>
+                <button 
+                  type="submit" 
+                  disabled={loading || (hasPendingEmails && status === 'SIGN_OFF')}
+                >
+                  {loading ? (
+                    <>
+                      <Spinner size="small" /> Updating...
+                    </>
+                  ) : (
+                    'Update Status'
+                  )}
+                </button>
+              </div>
+            </>
+          )}
         </form>
       </div>
     </div>

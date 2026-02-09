@@ -777,7 +777,7 @@ const Projects = () => {
                           <div key={file.id} className="file-link">
                             <span 
                               className="file-name" 
-                              onClick={() => window.open(`http://localhost:8080/api/files/view/${file.id}`, '_blank')}
+                              onClick={() => window.open(`http://localhost:5050/project-tracker/api/files/view/${file.id}`, '_blank')}
                               title="Click to view"
                             >
                               {file.fileName}
@@ -944,7 +944,7 @@ const Projects = () => {
                           <div key={file.id} className="file-link">
                             <span 
                               className="file-name" 
-                              onClick={() => window.open(`http://localhost:8080/api/files/view/${file.id}`, '_blank')}
+                              onClick={() => window.open(`http://localhost:5050/project-tracker/api/files/view/${file.id}`, '_blank')}
                               title="Click to view"
                             >
                               {file.fileName}

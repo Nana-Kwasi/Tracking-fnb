@@ -99,7 +99,7 @@ const Layout = () => {
     <div className="layout">
       <aside className="sidebar">
         <div className="sidebar-header">
-          <img src="/Images/logo.png" alt="FNB Logo" className="sidebar-logo" />
+          <img src={`${import.meta.env.BASE_URL}Images/logo.png`} alt="FNB Logo" className="sidebar-logo" />
           <h2>FNB Project Tracking</h2>
         </div>
         <nav className="sidebar-nav">

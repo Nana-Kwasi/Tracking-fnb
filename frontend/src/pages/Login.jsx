@@ -47,7 +47,7 @@ const Login = () => {
       <div className="login-divider"></div>
       <div className="login-right">
         <div className="login-card">
-          <img src="/Images/images.png" alt="FNB Logo" className="login-card-image" />
+          <img src={`${import.meta.env.BASE_URL}Images/images.png`} alt="FNB Logo" className="login-card-image" />
           <h1>Welcome Back</h1>
           
           <form onSubmit={handleSubmit}>
