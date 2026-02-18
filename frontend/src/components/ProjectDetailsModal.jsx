@@ -43,7 +43,6 @@ const ProjectDetailsModal = ({ projectId, onClose }) => {
       link.remove()
       window.URL.revokeObjectURL(url)
     } catch (error) {
-      console.error('Download error:', error)
     }
   }
 

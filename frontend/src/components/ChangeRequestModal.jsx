@@ -7,6 +7,7 @@ import './Modal.css'
 
 const ChangeRequestModal = ({ onClose, onSuccess, projectId: preSelectedProjectId }) => {
   const { user } = useAuth()
+  const userEmail = user?.email || ''
   const [projects, setProjects] = useState([])
   const [formData, setFormData] = useState({
     projectId: preSelectedProjectId || '',
@@ -14,7 +15,7 @@ const ChangeRequestModal = ({ onClose, onSuccess, projectId: preSelectedProjectI
     reasonForChange: '',
     impactLevel: '',
     lineManagerName: '',
-    notificationEmail: ''
+    notificationEmail: userEmail || ''
   })
   const [files, setFiles] = useState([])
   const [loading, setLoading] = useState(false)
@@ -49,7 +50,14 @@ const ChangeRequestModal = ({ onClose, onSuccess, projectId: preSelectedProjectI
       }
     }
     loadProjects()
-  }, [preSelectedProjectId])
+    // Pre-populate email when modal opens
+    if (userEmail) {
+      setFormData(prev => ({
+        ...prev,
+        notificationEmail: userEmail
+      }))
+    }
+  }, [preSelectedProjectId, userEmail])
 
   // Populate line manager name immediately when modal opens (from user context or user's project)
   useEffect(() => {
@@ -86,7 +94,6 @@ const ChangeRequestModal = ({ onClose, onSuccess, projectId: preSelectedProjectI
           }
         }
       } catch (err) {
-        console.error('Failed to fetch user projects for line manager name:', err)
         // Don't show error to user, just silently fail
       }
     }
@@ -119,7 +126,6 @@ const ChangeRequestModal = ({ onClose, onSuccess, projectId: preSelectedProjectI
       const response = await api.get('/api/projects')
       setProjects(response.data)
     } catch (err) {
-      console.error('Failed to fetch projects:', err)
     }
   }
 
@@ -187,7 +193,6 @@ const ChangeRequestModal = ({ onClose, onSuccess, projectId: preSelectedProjectI
             }
           })
         } catch (fileErr) {
-          console.error('File upload error:', fileErr)
           // Don't fail the whole operation if file upload fails
         }
       }

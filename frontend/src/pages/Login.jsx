@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext'
 import Spinner from '../components/Spinner'
 import SuspendedAccountModal from '../components/SuspendedAccountModal'
 import WrongCredentialsModal from '../components/WrongCredentialsModal'
+import TwoFAModal from '../components/TwoFAModal'
 import './Login.css'
 
 const Login = () => {
@@ -12,6 +13,8 @@ const Login = () => {
   const [loading, setLoading] = useState(false)
   const [showSuspendedModal, setShowSuspendedModal] = useState(false)
   const [showWrongCredentialsModal, setShowWrongCredentialsModal] = useState(false)
+  const [show2FAModal, setShow2FAModal] = useState(false)
+  const [twoFAToken, setTwoFAToken] = useState(null)
   const { login } = useAuth()
 
   const handleSubmit = async (e) => {
@@ -20,10 +23,15 @@ const Login = () => {
     setLoading(true)
     setShowSuspendedModal(false)
     setShowWrongCredentialsModal(false)
+    setShow2FAModal(false)
     try {
       const result = await login(username, password)
       if (result.success) {
         // Navigation happens in AuthContext
+      } else if (result.requires2FA) {
+        // Show 2FA modal for verification
+        setTwoFAToken(result.token)
+        setShow2FAModal(true)
       } else {
         // Check if account is suspended
         if (result.suspended) {
@@ -36,6 +44,19 @@ const Login = () => {
     } finally {
       setLoading(false)
     }
+  }
+
+  const handle2FAClose = () => {
+    setShow2FAModal(false)
+    setTwoFAToken(null)
+    // Navigation is handled by TwoFAModal component
+  }
+
+  const handle2FACancel = () => {
+    setShow2FAModal(false)
+    setTwoFAToken(null)
+    setUsername('')
+    setPassword('')
   }
 
   const currentYear = new Date().getFullYear()
@@ -103,6 +124,14 @@ const Login = () => {
             setPassword('')
             setError('')
           }}
+        />
+      )}
+
+      {show2FAModal && twoFAToken && (
+        <TwoFAModal
+          token={twoFAToken}
+          onClose={handle2FAClose}
+          onCancel={handle2FACancel}
         />
       )}
 

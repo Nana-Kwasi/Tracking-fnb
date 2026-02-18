@@ -25,12 +25,16 @@ const ProjectDetails = () => {
     try {
       setLoading(true)
       setError('')
-      const [projectRes, changeRequestsRes] = await Promise.all([
-        api.get(`/api/projects/search/${projectId}`),
-        api.get(`/api/change-requests/project/${projectId}`).catch(() => ({ data: [] }))
-      ])
       
-      // If project not found by projectId, try to find by ID
+      // Try numeric ID first (from navigation)
+      let projectRes
+      try {
+        projectRes = await api.get(`/api/projects/${projectId}`)
+      } catch (err) {
+        // If numeric ID fails, try string projectId (for backward compatibility)
+        projectRes = await api.get(`/api/projects/search/${projectId}`)
+      }
+      
       if (!projectRes.data) {
         throw new Error('Project not found')
       }
@@ -41,11 +45,8 @@ const ProjectDetails = () => {
       if (projectRes.data?.id) {
         const crRes = await api.get(`/api/change-requests/project/${projectRes.data.id}`)
         setChangeRequests(crRes.data || [])
-      } else {
-        setChangeRequests(changeRequestsRes.data || [])
       }
     } catch (err) {
-      console.error('Error fetching project details:', err)
       setError('Project not found or failed to load project details')
     } finally {
       setLoading(false)
@@ -71,7 +72,6 @@ const ProjectDetails = () => {
       link.remove()
       window.URL.revokeObjectURL(url)
     } catch (error) {
-      console.error('Download error:', error)
     }
   }
 

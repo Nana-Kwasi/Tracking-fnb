@@ -131,7 +131,6 @@ const ProjectModal = ({ onClose, onSuccess, project = null, isEdit = false }) =>
               }
             })
           } catch (fileErr) {
-            console.error('File upload error:', fileErr)
             // Don't fail the whole operation if file upload fails
           }
         }

@@ -12,10 +12,12 @@ import {
   BarElement,
   Title
 } from 'chart.js'
-import RefreshButton from '../components/RefreshButton'
 import EmptyState from '../components/EmptyState'
-import NotificationModal from '../components/NotificationModal'
 import EmailApprovalsModal from '../components/EmailApprovalsModal'
+import ProjectModal from '../components/ProjectModal'
+import ChangeRequestModal from '../components/ChangeRequestModal'
+import SuccessModal from '../components/SuccessModal'
+import { useToast } from '../context/ToastContext'
 import Spinner from '../components/Spinner'
 import './Dashboard.css'
 
@@ -92,53 +94,36 @@ ChartJS.register(
 
 const Dashboard = () => {
   const { user } = useAuth()
+  const { showSuccess } = useToast()
   const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [notifications, setNotifications] = useState([])
-  const [unreadCount, setUnreadCount] = useState(0)
-  const [showNotificationModal, setShowNotificationModal] = useState(false)
   const [shownNotificationIds, setShownNotificationIds] = useState(new Set())
-  const [notificationsLoading, setNotificationsLoading] = useState(false)
+  const [showFabDropdown, setShowFabDropdown] = useState(false)
+  const [showProjectModal, setShowProjectModal] = useState(false)
+  const [showChangeRequestModal, setShowChangeRequestModal] = useState(false)
+  const [showSuccessModal, setShowSuccessModal] = useState(false)
+  const [successProjectId, setSuccessProjectId] = useState(null)
+  const [successChangeRequestId, setSuccessChangeRequestId] = useState(null)
+  const [selectedEmailApprovalsProjectId, setSelectedEmailApprovalsProjectId] = useState(null)
+  const [selectedEmailApprovalsChangeRequestId, setSelectedEmailApprovalsChangeRequestId] = useState(null)
+  const [isEmailApprovalsChangeRequest, setIsEmailApprovalsChangeRequest] = useState(false)
+  const [showEmailApprovalsModal, setShowEmailApprovalsModal] = useState(false)
 
   useEffect(() => {
     fetchDashboard()
-    fetchNotifications()
+    
+    // Listen for refresh event from Layout
+    const handleRefresh = () => {
+      fetchDashboard()
+    }
+    window.addEventListener('refresh-dashboard', handleRefresh)
+    return () => window.removeEventListener('refresh-dashboard', handleRefresh)
   }, [])
 
-  useEffect(() => {
-    // Check for new notifications and show modal if there are unread ones
-    // Only run once when notifications are first loaded
-    if (notifications.length > 0 && !showNotificationModal) {
-      const unreadNotifications = notifications.filter(n => !n.isRead)
-      
-      if (unreadNotifications.length > 0) {
-        // Get stored shown notification IDs from localStorage
-        const storedIds = JSON.parse(localStorage.getItem('shownNotificationIds') || '[]')
-        const shownIdsSet = new Set(storedIds)
-        
-        // Filter out notifications that have already been shown
-        const newNotifications = unreadNotifications.filter(n => !shownIdsSet.has(n.id))
-        
-        if (newNotifications.length > 0) {
-          // Small delay to ensure user sees the dashboard first
-          const timer = setTimeout(() => {
-            setShowNotificationModal(true)
-            // Mark these as shown in localStorage
-            const updatedIds = [...storedIds, ...newNotifications.map(n => n.id)]
-            localStorage.setItem('shownNotificationIds', JSON.stringify(updatedIds))
-            setShownNotificationIds(new Set(updatedIds))
-          }, 1500)
-          
-          return () => clearTimeout(timer)
-        }
-      }
-    }
-  }, [notifications, showNotificationModal])
 
   const fetchDashboard = async () => {
     try {
       const response = await api.get('/api/dashboard')
-      console.log('Dashboard data:', response.data)
       console.log('Status map:', response.data?.projectsByStatusMap)
       console.log('Department map:', response.data?.projectsByDepartmentMap)
       console.log('Priority map:', response.data?.projectsByPriorityMap)
@@ -150,33 +135,47 @@ const Dashboard = () => {
     }
   }
 
-  const fetchNotifications = async () => {
-    if (notificationsLoading) return // Prevent concurrent calls
-    
-    setNotificationsLoading(true)
-    try {
-      const [notificationsRes, countRes] = await Promise.all([
-        api.get('/api/notifications'),
-        api.get('/api/notifications/unread-count')
-      ])
-      setNotifications(notificationsRes.data)
-      setUnreadCount(countRes.data)
-    } catch (error) {
-      console.error('Failed to fetch notifications:', error)
-      // Set empty arrays on error to prevent UI issues
-      setNotifications([])
-      setUnreadCount(0)
-    } finally {
-      setNotificationsLoading(false)
-    }
+
+  const handleProjectCreated = (projectId) => {
+    setShowProjectModal(false)
+    setShowFabDropdown(false)
+    setSuccessProjectId(projectId)
+    setShowSuccessModal(true)
+    fetchDashboard()
   }
 
-  const handleMarkAsRead = (notificationId) => {
-    setNotifications(prev => 
-      prev.map(n => n.id === notificationId ? { ...n, isRead: true } : n)
-    )
-    setUnreadCount(prev => Math.max(0, prev - 1))
+  const handleChangeRequestCreated = (changeRequestId) => {
+    setShowChangeRequestModal(false)
+    setShowFabDropdown(false)
+    setSuccessChangeRequestId(changeRequestId)
+    setShowSuccessModal(true)
+    fetchDashboard()
   }
+
+  const handleFabClick = () => {
+    setShowFabDropdown(!showFabDropdown)
+  }
+
+  const handleLogProject = () => {
+    setShowFabDropdown(false)
+    setShowProjectModal(true)
+  }
+
+  const handleLogChangeRequest = () => {
+    setShowFabDropdown(false)
+    setShowChangeRequestModal(true)
+  }
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (showFabDropdown && !event.target.closest('.fab-container')) {
+        setShowFabDropdown(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [showFabDropdown])
 
   if (loading) {
     return (
@@ -187,13 +186,47 @@ const Dashboard = () => {
     )
   }
 
-  // Prepare chart data
+  
   const statusColors = {
-    PENDING: '#ffc107',
-    ACCEPTED: '#28a745',
-    REJECTED: '#dc3545',
-    IN_PROGRESS: '#17a2b8',
-    COMPLETED: '#6c757d'
+    PENDING: '#ffc107',                    // Yellow/Amber
+    SIGN_OFF: '#00A8A8',                   // Teal (brand color)
+    ACCEPTED: '#28a745',                   // Green
+    REJECTED: '#dc3545',                   // Red
+    DISCUSSION: '#6f42c1',                 // Purple
+    DOCUMENTATION: '#17a2b8',              // Cyan
+    DEVELOPERS_DISCUSSION: '#20c997',      // Teal green
+    TESTING: '#fd7e14',                    // Orange
+    INT: '#e83e8c',                        // Pink
+    QA: '#007bff',                         // Blue
+    UAT: '#6610f2',                        // Indigo
+    QA_SIGN_OFF_IN_PROGRESS: '#00B3B3',    // Light teal
+    QA_SIGN_OFF_COMPLETE: '#20c997',       // Teal green
+    RELEASE_NOTES_PREPARED: '#ffc107',     // Yellow
+    RELEASED_TO_PRODUCTION: '#28a745',     // Green
+    IN_PROGRESS: '#17a2b8',                // Cyan (fallback)
+    COMPLETED: '#6c757d'                   // Gray (fallback)
+  }
+
+  // Generate unique colors for each status
+  const getStatusColor = (status, index) => {
+    // First check if we have a predefined color
+    if (statusColors[status]) {
+      return statusColors[status]
+    }
+    // If not, generate a unique color based on status name hash
+    // This ensures same status always gets same color
+    const colors = [
+      '#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', '#98D8C8',
+      '#F7DC6F', '#BB8FCE', '#85C1E2', '#F8B739', '#52BE80',
+      '#EC7063', '#5DADE2', '#F4D03F', '#58D68D', '#F1948A',
+      '#7FB3D3', '#F5B041', '#82E0AA', '#F1948A', '#85C1E9'
+    ]
+    // Use hash of status string to get consistent color
+    let hash = 0
+    for (let i = 0; i < status.length; i++) {
+      hash = status.charCodeAt(i) + ((hash << 5) - hash)
+    }
+    return colors[Math.abs(hash) % colors.length]
   }
 
   const statusData = {
@@ -201,8 +234,8 @@ const Dashboard = () => {
     datasets: [{
       label: 'Projects by Status',
       data: stats?.projectsByStatusMap ? Object.values(stats.projectsByStatusMap) : [],
-      backgroundColor: stats?.projectsByStatusMap ? Object.keys(stats.projectsByStatusMap).map(status => 
-        statusColors[status] || '#6c757d'
+      backgroundColor: stats?.projectsByStatusMap ? Object.keys(stats.projectsByStatusMap).map((status, index) => 
+        getStatusColor(status, index)
       ) : [],
       borderColor: '#fff',
       borderWidth: 2
@@ -264,28 +297,6 @@ const Dashboard = () => {
 
   return (
     <div className="dashboard">
-      <div className="dashboard-header">
-        <h1>Dashboard</h1>
-        <div className="dashboard-header-actions">
-          <button
-            className="notification-bell-button"
-            onClick={() => {
-              fetchNotifications()
-              setShowNotificationModal(true)
-            }}
-            title="View notifications"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-            </svg>
-            {unreadCount > 0 && (
-              <span className="notification-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
-            )}
-          </button>
-          <RefreshButton onRefresh={fetchDashboard} />
-        </div>
-      </div>
       <div className="stats-grid">
         <div className="stat-card">
           <div className="stat-card-header">
@@ -323,7 +334,7 @@ const Dashboard = () => {
                 <th>Project Name</th>
                 <th>Department</th>
                 <th>Status</th>
-                <th>Email Approvals</th>
+                {/* <th>Email Approvals</th> */}
                 <th>Logged By</th>
                 <th>Date</th>
               </tr>
@@ -335,18 +346,7 @@ const Dashboard = () => {
                   <td>{project.projectName}</td>
                   <td>{project.department}</td>
                   <td><span className={`status-badge ${project.status.toLowerCase()}`}>{project.status}</span></td>
-                  <td>
-                    <EmailApprovalsCell 
-                      projectId={project.id} 
-                      isChangeRequest={false}
-                      onViewDetails={() => {
-                        setSelectedEmailApprovalsProjectId(project.id)
-                        setSelectedEmailApprovalsChangeRequestId(null)
-                        setIsEmailApprovalsChangeRequest(false)
-                        setShowEmailApprovalsModal(true)
-                      }}
-                    />
-                  </td>
+               
                   <td>{project.loggedByName || project.loggedBy}</td>
                   <td>{new Date(project.createdAt).toLocaleDateString()}</td>
                 </tr>
@@ -458,16 +458,72 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {showNotificationModal && (
-        <NotificationModal
-          notifications={notifications.filter(n => !n.isRead)}
-          onClose={() => {
-            setShowNotificationModal(false)
-            fetchNotifications() // Refresh notifications after closing
-          }}
-          onMarkAsRead={handleMarkAsRead}
+      {showProjectModal && (
+        <ProjectModal
+          onClose={() => setShowProjectModal(false)}
+          onSuccess={handleProjectCreated}
         />
       )}
+
+      {showChangeRequestModal && (
+        <ChangeRequestModal
+          onClose={() => setShowChangeRequestModal(false)}
+          onSuccess={handleChangeRequestCreated}
+        />
+      )}
+
+      {showSuccessModal && (successProjectId || successChangeRequestId) && (
+        <SuccessModal
+          projectId={successProjectId || successChangeRequestId}
+          onClose={() => {
+            setShowSuccessModal(false)
+            setSuccessProjectId(null)
+            setSuccessChangeRequestId(null)
+          }}
+        />
+      )}
+
+      {showEmailApprovalsModal && (
+        <EmailApprovalsModal
+          projectId={selectedEmailApprovalsProjectId}
+          changeRequestId={selectedEmailApprovalsChangeRequestId}
+          isChangeRequest={isEmailApprovalsChangeRequest}
+          onClose={() => {
+            setShowEmailApprovalsModal(false)
+            setSelectedEmailApprovalsProjectId(null)
+            setSelectedEmailApprovalsChangeRequestId(null)
+          }}
+        />
+      )}
+
+      {/* Floating Action Button */}
+      <div className="fab-container">
+        {showFabDropdown && (
+          <div className="fab-dropdown">
+            <button 
+              className="fab-dropdown-item"
+              onClick={handleLogProject}
+            >
+              <span className="fab-icon">📝</span>
+              <span>Log New Project</span>
+            </button>
+            <button 
+              className="fab-dropdown-item"
+              onClick={handleLogChangeRequest}
+            >
+              <span className="fab-icon">🔄</span>
+              <span>Log Change Request</span>
+            </button>
+          </div>
+        )}
+        <button 
+          className="fab-button"
+          onClick={handleFabClick}
+          aria-label="Add new item"
+        >
+          <span className={`fab-plus ${showFabDropdown ? 'rotate' : ''}`}>+</span>
+        </button>
+      </div>
     </div>
   )
 }

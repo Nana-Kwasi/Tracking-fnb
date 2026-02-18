@@ -47,7 +47,6 @@ const LogProject = () => {
       setProjects(projectsRes.data)
       setChangeRequests(changeRequestsRes.data)
     } catch (error) {
-      console.error('Failed to fetch data:', error)
     }
   }
 
@@ -99,7 +98,6 @@ const LogProject = () => {
       link.remove()
       window.URL.revokeObjectURL(url)
     } catch (error) {
-      console.error('Download error:', error)
       showError('Failed to download file')
     }
   }

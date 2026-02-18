@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import ProjectDetailsModal from './ProjectDetailsModal'
+import NotificationModal from './NotificationModal'
+import RefreshButton from './RefreshButton'
 import Spinner from './Spinner'
 import api from '../services/api'
 import './Layout.css'
@@ -11,12 +13,18 @@ const Layout = () => {
   const navigate = useNavigate()
   const location = useLocation()
   const isAdmin = user?.role === 'ADMIN'
+  const isReviewer = user?.role === 'REVIEWER' || isAdmin
   const [logoutLoading, setLogoutLoading] = useState(false)
   const [showProfileDropdown, setShowProfileDropdown] = useState(false)
   const [currentDate, setCurrentDate] = useState(new Date())
   const [searchQuery, setSearchQuery] = useState('')
   const [showProjectModal, setShowProjectModal] = useState(false)
   const [searchedProjectId, setSearchedProjectId] = useState('')
+  const [hasPendingApprovals, setHasPendingApprovals] = useState(false)
+  const [notifications, setNotifications] = useState([])
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [showNotificationModal, setShowNotificationModal] = useState(false)
+  const [notificationsLoading, setNotificationsLoading] = useState(false)
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -25,6 +33,67 @@ const Layout = () => {
 
     return () => clearInterval(timer)
   }, [])
+
+  useEffect(() => {
+    fetchNotifications()
+  }, [])
+
+  const fetchNotifications = async () => {
+    if (notificationsLoading) return
+    
+    setNotificationsLoading(true)
+    try {
+      const [notificationsRes, countRes] = await Promise.all([
+        api.get('/api/notifications'),
+        api.get('/api/notifications/unread-count')
+      ])
+      setNotifications(notificationsRes.data)
+      setUnreadCount(countRes.data)
+    } catch (error) {
+      setNotifications([])
+      setUnreadCount(0)
+    } finally {
+      setNotificationsLoading(false)
+    }
+  }
+
+  const handleMarkAsRead = (notificationId) => {
+    setNotifications(prev => 
+      prev.map(n => n.id === notificationId ? { ...n, isRead: true } : n)
+    )
+    setUnreadCount(prev => Math.max(0, prev - 1))
+  }
+
+  const handleRefresh = async () => {
+    // Trigger refresh in the current page component
+    window.dispatchEvent(new Event('refresh-dashboard'))
+    // Small delay to allow event to propagate
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+
+  // Check for pending approvals to show/hide Approvals link
+  useEffect(() => {
+    const checkPendingApprovals = async () => {
+      if (!isReviewer) {
+        setHasPendingApprovals(false)
+        return
+      }
+
+      try {
+        const response = await api.get('/api/approvals/pending')
+        const approvals = response.data || []
+        setHasPendingApprovals(approvals.length > 0)
+      } catch (error) {
+        // If error, hide the link (safer to hide than show incorrectly)
+        setHasPendingApprovals(false)
+      }
+    }
+
+    checkPendingApprovals()
+    // Re-check every 30 seconds to update dynamically
+    const interval = setInterval(checkPendingApprovals, 30000)
+    return () => clearInterval(interval)
+  }, [isReviewer])
 
   const formatDate = (date) => {
     const options = { 
@@ -135,6 +204,15 @@ const Layout = () => {
               <span>Users</span>
             </Link>
           )}
+          {isReviewer && hasPendingApprovals && (
+            <Link 
+              to="/approvals" 
+              className={`nav-item ${isActive('/approvals') ? 'active' : ''}`}
+            >
+              <span className="nav-icon">✅</span>
+              <span>Approvals</span>
+            </Link>
+          )}
           <Link 
             to="/reports" 
             className={`nav-item ${isActive('/reports') ? 'active' : ''}`}
@@ -171,6 +249,25 @@ const Layout = () => {
               🔍
             </button>
           </form>
+          <div className="header-actions">
+            <button
+              className="notification-bell-button"
+              onClick={() => {
+                fetchNotifications()
+                setShowNotificationModal(true)
+              }}
+              title="View notifications"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+              {unreadCount > 0 && (
+                <span className="notification-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
+              )}
+            </button>
+            <RefreshButton onRefresh={handleRefresh} />
+          </div>
           <div className="profile-container">
             <div 
               className="profile-section" 
@@ -223,6 +320,17 @@ const Layout = () => {
             setSearchQuery('')
             setSearchedProjectId('')
           }}
+        />
+      )}
+
+      {showNotificationModal && (
+        <NotificationModal
+          notifications={notifications.filter(n => !n.isRead)}
+          onClose={() => {
+            setShowNotificationModal(false)
+            fetchNotifications()
+          }}
+          onMarkAsRead={handleMarkAsRead}
         />
       )}
     </div>

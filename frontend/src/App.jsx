@@ -12,6 +12,7 @@ import UserDetails from './pages/UserDetails'
 import Reports from './pages/Reports'
 import Logs from './pages/Logs'
 import ProjectDetails from './pages/ProjectDetails'
+import Approvals from './pages/Approvals'
 import Layout from './components/Layout'
 
 function App() {
@@ -28,6 +29,7 @@ function App() {
               <Route path="/project/:projectId" element={<ProjectDetails />} />
               <Route path="/users" element={<Users />} />
               <Route path="/users/:userId/details" element={<UserDetails />} />
+              <Route path="/approvals" element={<Approvals />} />
               <Route path="/reports" element={<Reports />} />
               <Route path="/logs" element={<Logs />} />
             </Route>

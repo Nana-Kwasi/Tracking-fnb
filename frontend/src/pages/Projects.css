@@ -125,6 +125,16 @@ tbody tr:hover {
   background: #f8f9fa;
 }
 
+tbody tr.clickable-row {
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+tbody tr.clickable-row:hover {
+  background: #e8f4f4;
+  box-shadow: 0 2px 4px rgba(0, 168, 168, 0.1);
+}
+
 .action-button {
   background: #00A8A8;
   color: white;

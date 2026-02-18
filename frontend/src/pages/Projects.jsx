@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import api from '../services/api'
@@ -77,6 +78,7 @@ const EmailApprovalsCell = ({ projectId, changeRequestId, isChangeRequest, onVie
 }
 
 const Projects = () => {
+  const navigate = useNavigate()
   const { user } = useAuth()
   const { showError } = useToast()
   const [projects, setProjects] = useState([])
@@ -158,7 +160,6 @@ const Projects = () => {
       setProjects(projectsRes.data)
       setChangeRequests(changeRequestsRes.data)
     } catch (error) {
-      console.error('Failed to fetch data:', error)
     }
   }
 
@@ -401,7 +402,6 @@ const Projects = () => {
           })
         }
       } catch (logoError) {
-        console.warn('Could not load logo:', logoError)
         // Continue without logo
       }
       
@@ -476,7 +476,6 @@ const Projects = () => {
       doc.save(filename)
       setExporting(false)
     } catch (error) {
-      console.error('PDF export error:', error)
       showError('Failed to export PDF')
       setExporting(false)
     }
@@ -739,8 +738,12 @@ const Projects = () => {
                 </tr>
               ) : (
                 filteredProjects.map((project) => (
-                  <tr key={project.id}>
-                  <td>
+                  <tr 
+                    key={project.id}
+                    onClick={() => navigate(`/project/${project.id}`)}
+                    className="clickable-row"
+                  >
+                  <td onClick={(e) => e.stopPropagation()}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                       <span>{project.projectId}</span>
                       <CopyButton text={project.projectId} size="small" />
@@ -770,21 +773,25 @@ const Projects = () => {
                       }}
                     />
                   </td>
-                  <td>
+                  <td onClick={(e) => e.stopPropagation()}>
                     {project.attachments && project.attachments.length > 0 ? (
                       <div className="files-list">
                         {project.attachments.map((file) => (
                           <div key={file.id} className="file-link">
                             <span 
                               className="file-name" 
-                              onClick={() => window.open(`http://localhost:5050/project-tracker/api/files/view/${file.id}`, '_blank')}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                window.open(`http://localhost:5050/project-tracker/api/files/view/${file.id}`, '_blank')
+                              }}
                               title="Click to view"
                             >
                               {file.fileName}
                             </span>
                             <button
                               className="file-download-btn"
-                              onClick={async () => {
+                              onClick={async (e) => {
+                                e.stopPropagation()
                                 try {
                                   const response = await api.get(`/api/files/download/${file.id}`, {
                                     responseType: 'blob'
@@ -798,7 +805,6 @@ const Projects = () => {
                                   link.remove()
                                   window.URL.revokeObjectURL(url)
                                 } catch (error) {
-                                  console.error('Download error:', error)
                                   showError('Failed to download file')
                                 }
                               }}
@@ -817,7 +823,7 @@ const Projects = () => {
                   <td>{project.createdAt ? new Date(project.createdAt).toLocaleDateString() : 'N/A'}</td>
                   <td>{project.statusUpdatedAt ? new Date(project.statusUpdatedAt).toLocaleString() : '-'}</td>
                   <td>{project.updatedBy || '-'}</td>
-                  <td>
+                  <td onClick={(e) => e.stopPropagation()}>
                     <div className="action-menu-container">
                       <button
                         className="action-menu-trigger"
@@ -907,15 +913,26 @@ const Projects = () => {
                   </td>
                 </tr>
               ) : (
-                filteredChangeRequests.map((cr) => (
-                <tr key={cr.id}>
-                  <td>
+                filteredChangeRequests.map((cr) => {
+                  // Find the associated project for this change request
+                  const associatedProject = projects.find(p => p.projectId === cr.projectProjectId)
+                  return (
+                  <tr 
+                    key={cr.id}
+                    onClick={() => {
+                      if (associatedProject) {
+                        navigate(`/project/${associatedProject.id}`)
+                      }
+                    }}
+                    className={associatedProject ? 'clickable-row' : ''}
+                  >
+                  <td onClick={(e) => e.stopPropagation()}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                       <span>{cr.changeRequestId || `CR-${cr.id}`}</span>
                       {cr.changeRequestId && <CopyButton text={cr.changeRequestId} size="small" />}
                     </div>
                   </td>
-                  <td>
+                  <td onClick={(e) => e.stopPropagation()}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                       <span>{cr.projectProjectId}</span>
                       <CopyButton text={cr.projectProjectId} size="small" />
@@ -937,21 +954,25 @@ const Projects = () => {
                       }}
                     />
                   </td>
-                  <td>
+                  <td onClick={(e) => e.stopPropagation()}>
                     {cr.attachments && cr.attachments.length > 0 ? (
                       <div className="files-list">
                         {cr.attachments.map((file) => (
                           <div key={file.id} className="file-link">
                             <span 
                               className="file-name" 
-                              onClick={() => window.open(`http://localhost:5050/project-tracker/api/files/view/${file.id}`, '_blank')}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                window.open(`http://localhost:5050/project-tracker/api/files/view/${file.id}`, '_blank')
+                              }}
                               title="Click to view"
                             >
                               {file.fileName}
                             </span>
                             <button
                               className="file-download-btn"
-                              onClick={async () => {
+                              onClick={async (e) => {
+                                e.stopPropagation()
                                 try {
                                   const response = await api.get(`/api/files/download/${file.id}`, {
                                     responseType: 'blob'
@@ -965,7 +986,6 @@ const Projects = () => {
                                   link.remove()
                                   window.URL.revokeObjectURL(url)
                                 } catch (error) {
-                                  console.error('Download error:', error)
                                   showError('Failed to download file')
                                 }
                               }}
@@ -984,7 +1004,7 @@ const Projects = () => {
                   <td>{cr.createdAt ? new Date(cr.createdAt).toLocaleDateString() : 'N/A'}</td>
                   <td>{cr.statusUpdatedAt ? new Date(cr.statusUpdatedAt).toLocaleString() : '-'}</td>
                   <td>{cr.updatedBy || '-'}</td>
-                  <td>
+                  <td onClick={(e) => e.stopPropagation()}>
                     <div className="action-menu-container">
                       <button
                         className="action-menu-trigger"
@@ -1041,7 +1061,8 @@ const Projects = () => {
                     </div>
                   </td>
                 </tr>
-                ))
+                )
+                })
               )}
             </tbody>
           </table>

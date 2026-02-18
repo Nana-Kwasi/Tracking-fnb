@@ -123,47 +123,8 @@ const StatusUpdateModal = ({ id, isChangeRequest, onClose, onSuccess, signOffCom
         
         const requestPayload = { emails: validEmails };
         
-        console.log('========================================');
-        console.log('=== FRONTEND: SIGN-OFF API REQUEST ===');
-        console.log('========================================');
-        console.log('Endpoint:', signOffEndpoint);
-        console.log('Method: POST');
-        console.log('Request Payload:', JSON.stringify(requestPayload, null, 2));
-        console.log('Project/CR ID:', id);
-        console.log('Is Change Request:', isChangeRequest);
-        console.log('Number of Emails:', validEmails.length);
-        console.log('Email List:', validEmails);
-        console.log('Timestamp:', new Date().toISOString());
-        console.log('========================================');
-        
         try {
           const response = await api.post(signOffEndpoint, requestPayload);
-          
-          console.log('========================================');
-          console.log('=== FRONTEND: SIGN-OFF API RESPONSE ===');
-          console.log('========================================');
-          console.log('Status:', response.status);
-          console.log('Status Text:', response.statusText);
-          console.log('Response Headers:', response.headers);
-          console.log('Response Data:', JSON.stringify(response.data, null, 2));
-          
-          if (response.data?.notifications) {
-            console.log('--- Email Notifications Created ---');
-            response.data.notifications.forEach((notif, idx) => {
-              console.log(`Notification ${idx + 1}:`, {
-                id: notif.id,
-                recipientEmail: notif.recipientEmail,
-                emailStatus: notif.emailStatus,
-                sequenceNumber: notif.sequenceNumber,
-                createdAt: notif.createdAt,
-                initiatedBy: notif.initiatedByFNumber
-              });
-            });
-          }
-          
-          console.log('Message:', response.data?.message);
-          console.log('Timestamp:', new Date().toISOString());
-          console.log('========================================');
           
           // Check sign-off status after a short delay
           setTimeout(async () => {
@@ -172,47 +133,13 @@ const StatusUpdateModal = ({ id, isChangeRequest, onClose, onSuccess, signOffCom
                 ? `/api/change-requests/${id}/sign-off/status`
                 : `/api/projects/${id}/sign-off/status`;
               
-              console.log('========================================');
-              console.log('=== FRONTEND: CHECKING SIGN-OFF STATUS ===');
-              console.log('========================================');
-              console.log('Status Endpoint:', statusEndpoint);
-              
-              const statusResponse = await api.get(statusEndpoint);
-              console.log('Sign-Off Status Response:', JSON.stringify(statusResponse.data, null, 2));
-              console.log('Is Complete:', statusResponse.data?.isComplete);
-              console.log('Total Notifications:', statusResponse.data?.notifications?.length);
-              
-              if (statusResponse.data?.notifications) {
-                console.log('--- Current Email Statuses ---');
-                statusResponse.data.notifications.forEach((notif, idx) => {
-                  console.log(`Email ${idx + 1} (${notif.recipientEmail}):`, {
-                    status: notif.emailStatus,
-                    sentAt: notif.emailSentAt,
-                    respondedAt: notif.emailRespondedAt,
-                    responseData: notif.responseData
-                  });
-                });
-              }
-              console.log('========================================');
+              await api.get(statusEndpoint);
             } catch (statusError) {
-              console.error('Error checking sign-off status:', statusError);
+              // Silent error handling
             }
           }, 2000);
           
         } catch (error) {
-          console.error('========================================');
-          console.error('=== FRONTEND: SIGN-OFF API ERROR ===');
-          console.error('========================================');
-          console.error('Error Object:', error);
-          console.error('Error Message:', error.message);
-          console.error('Error Stack:', error.stack);
-          console.error('Response Status:', error.response?.status);
-          console.error('Response Status Text:', error.response?.statusText);
-          console.error('Response Headers:', error.response?.headers);
-          console.error('Response Data:', error.response?.data);
-          console.error('Request Config:', error.config);
-          console.error('Timestamp:', new Date().toISOString());
-          console.error('========================================');
           throw error; // Re-throw to be caught by outer catch
         }
         
@@ -226,40 +153,13 @@ const StatusUpdateModal = ({ id, isChangeRequest, onClose, onSuccess, signOffCom
           rejectionReason: null
         }
         
-        console.log('========================================');
-        console.log('=== FRONTEND: STATUS UPDATE REQUEST ===');
-        console.log('========================================');
-        console.log('Endpoint:', endpoint);
-        console.log('Method: PUT');
-        console.log('Payload:', JSON.stringify(payload, null, 2));
-        console.log('Timestamp:', new Date().toISOString());
-        console.log('========================================');
-        
         try {
           const statusResponse = await api.put(endpoint, payload);
-          console.log('========================================');
-          console.log('=== FRONTEND: STATUS UPDATE RESPONSE ===');
-          console.log('========================================');
-          console.log('Status:', statusResponse.status);
-          console.log('Response Data:', JSON.stringify(statusResponse.data, null, 2));
-          console.log('Updated Project Status:', statusResponse.data?.status);
-          console.log('Updated Project ID:', statusResponse.data?.projectId);
-          console.log('Timestamp:', new Date().toISOString());
-          console.log('========================================');
           
           if (!statusResponse.data) {
-            console.error('WARNING: Status update response has no data!');
             throw new Error('Status update failed - no response data');
           }
         } catch (statusError) {
-          console.error('========================================');
-          console.error('=== FRONTEND: STATUS UPDATE ERROR ===');
-          console.error('========================================');
-          console.error('Error:', statusError);
-          console.error('Error Message:', statusError.message);
-          console.error('Response Status:', statusError.response?.status);
-          console.error('Response Data:', statusError.response?.data);
-          console.error('========================================');
           throw statusError;
         }
         

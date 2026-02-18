@@ -29,18 +29,6 @@ export const AuthProvider = ({ children }) => {
       } else {
         setUser(parsedUser)
         api.defaults.headers.common['Authorization'] = `Bearer ${token}`
-        
-        // Log user data loaded from localStorage
-        console.log('=== USER DATA LOADED FROM STORAGE ===')
-        console.log('F-Number:', parsedUser.fNumber)
-        console.log('Role:', parsedUser.role)
-        console.log('Display Name:', parsedUser.displayName || 'N/A')
-        console.log('Common Name:', parsedUser.commonName || 'N/A')
-        console.log('Email:', parsedUser.email || 'N/A')
-        console.log('Location:', parsedUser.location || 'N/A')
-        console.log('Department:', parsedUser.department || 'N/A')
-        console.log('Full User Data:', parsedUser)
-        console.log('=====================================')
       }
     }
     setLoading(false)
@@ -53,6 +41,17 @@ export const AuthProvider = ({ children }) => {
       const fNumber = data.fNumber || data.fnumber || data.f_number
       const token = data.token
       const role = data.role
+      
+      // Check if 2FA verification is required
+      if (role === 'PENDING_2FA') {
+        // Return temporary token for 2FA verification
+        return { 
+          success: false, 
+          requires2FA: true, 
+          token: token,
+          fNumber: fNumber
+        }
+      }
       
       // Extract LDAP user metadata from response
       const displayName = data.displayName || data.display_name
@@ -75,30 +74,12 @@ export const AuthProvider = ({ children }) => {
         manager
       }
       
-      // Log user metadata
-      console.log('=== USER AUTHENTICATION SUCCESS ===')
-      console.log('F-Number:', fNumber)
-      console.log('Role:', role)
-      console.log('Display Name:', displayName || 'N/A')
-      console.log('Common Name:', commonName || 'N/A')
-      console.log('Email:', email || 'N/A')
-      console.log('Location:', location || 'N/A')
-      console.log('Department:', department || 'N/A')
-      console.log('Full User Data:', userData)
-      console.log('===================================')
-      
       localStorage.setItem('user', JSON.stringify(userData))
       api.defaults.headers.common['Authorization'] = `Bearer ${token}`
       setUser(userData)
       window.location.href = '/project-tracker/dashboard' 
       return { success: true }
     } catch (error) {
-      console.error('Login error:', error)
-      console.error('Error response:', error.response)
-      console.error('Error status:', error.response?.status)
-      console.error('Error message:', error.response?.data?.message)
-      console.error('Error data:', error.response?.data)
-      
       // Check if account is suspended (403 status)
       if (error.response?.status === 403 || 
           error.response?.data?.message?.includes('ACCOUNT_SUSPENDED') ||
@@ -151,18 +132,6 @@ export const AuthProvider = ({ children }) => {
             manager
           }
           
-          // Log user metadata
-          console.log('=== USER AUTHENTICATION SUCCESS ===')
-          console.log('F-Number:', fNumber)
-          console.log('Role:', role)
-          console.log('Display Name:', displayName || 'N/A')
-          console.log('Common Name:', commonName || 'N/A')
-          console.log('Email:', email || 'N/A')
-          console.log('Location:', location || 'N/A')
-          console.log('Department:', department || 'N/A')
-          console.log('Full User Data:', userData)
-          console.log('===================================')
-          
           localStorage.setItem('user', JSON.stringify(userData))
           api.defaults.headers.common['Authorization'] = `Bearer ${finalToken}`
           setUser(userData)
@@ -182,10 +151,6 @@ export const AuthProvider = ({ children }) => {
         error: 'Invalid response from server' 
       }
     } catch (error) {
-      console.error('verify2FA error:', error)
-      console.error('Error response status:', error.response?.status)
-      console.error('Error response data:', error.response?.data)
-      
       // Check if account is suspended
       if (error.response?.status === 403 || 
           error.response?.data?.message?.includes('ACCOUNT_SUSPENDED') ||
@@ -213,7 +178,7 @@ export const AuthProvider = ({ children }) => {
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, logout, verify2FA, loading }}>
       {children}
     </AuthContext.Provider>
   )
