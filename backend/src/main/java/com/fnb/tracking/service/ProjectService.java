@@ -22,10 +22,24 @@ import java.util.List;
 import java.util.Random;
 import java.util.stream.Collectors;
 
+/**
+ * Project Service
+ * 
+ * Handles all business logic related to project management including:
+ * - Creating, updating, and deleting projects
+ * - Managing project status transitions
+ * - Handling project approvals and sign-offs
+ * - Converting between entity and DTO objects
+ * 
+ * This service coordinates between repositories, notification services,
+ * and email services to provide complete project management functionality.
+ */
 @Service
 public class ProjectService {
     
     private static final Logger logger = LoggerFactory.getLogger(ProjectService.class);
+    
+    // ==================== DEPENDENCY INJECTION ====================
     
     @Autowired
     private ProjectRepository projectRepository;
@@ -45,27 +59,52 @@ public class ProjectService {
     @Autowired
     private com.fnb.tracking.service.EmailNotificationService emailNotificationService;
     
+    // ==================== UTILITY METHODS ====================
+    
+    /**
+     * Generates a unique project ID in the format: FNBPJ + 6-digit random number
+     * Example: FNBPJ000123
+     * 
+     * @return A unique project identifier string
+     */
     private String generateProjectId() {
         Random random = new Random();
-        int randomDigits = random.nextInt(1000000); // 0 to 999999
+        int randomDigits = random.nextInt(1000000); // Generates 0 to 999999
         return "FNBPJ" + String.format("%06d", randomDigits);
     }
     
+    // ==================== PROJECT CRUD OPERATIONS ====================
+    
+    /**
+     * Creates a new project with the provided details
+     * 
+     * Validates project name uniqueness, generates a unique project ID,
+     * saves the project, logs the action, and sends notification emails.
+     * 
+     * @param dto Project data transfer object containing project details
+     * @param userId ID of the user creating the project
+     * @param loggedByName Display name of the user (from LDAP)
+     * @return Created project as DTO
+     * @throws RuntimeException if project name already exists
+     */
     public ProjectDTO createProject(ProjectDTO dto, Long userId, String loggedByName) {
+        // Fetch the user who is creating the project
         User user = userRepository.findById(userId).orElseThrow();
         
-        // Check if project name already exists (case-insensitive exact match)
+        // Validate project name uniqueness (case-insensitive exact match)
         if (dto.getProjectName() != null && !dto.getProjectName().trim().isEmpty()) {
             if (projectRepository.existsByProjectNameIgnoreCase(dto.getProjectName().trim())) {
                 throw new RuntimeException("A project with this name already exists. Please use a different project name.");
             }
         }
         
+        // Generate unique project ID (retry if collision occurs)
         String projectId;
         do {
             projectId = generateProjectId();
         } while (projectRepository.existsByProjectId(projectId));
         
+        // Create and populate project entity
         Project project = new Project();
         project.setProjectId(projectId);
         project.setProjectName(dto.getProjectName());
@@ -76,71 +115,117 @@ public class ProjectService {
         project.setBenefit(dto.getBenefit());
         project.setLineManagerName(dto.getLineManagerName());
         project.setPriorityLevel(Project.PriorityLevel.valueOf(dto.getPriorityLevel()));
-        project.setStatus("PENDING");
+        project.setStatus("PENDING"); // All new projects start with PENDING status
         project.setLoggedBy(user);
         project.setLoggedByName(loggedByName != null ? loggedByName : user.getFNumber());
-        project.setNotificationEmail(dto.getNotificationEmail()); // Save optional notification email
+        project.setNotificationEmail(dto.getNotificationEmail()); // Optional notification email
         
+        // Save project to database
         project = projectRepository.save(project);
-        logService.logAction(userId, "CREATE_PROJECT", "PROJECT", project.getId(), "Created project: " + projectId, null);
         
-        // Send notification email to admin about new project
+        // Log the project creation action for audit trail
+        logService.logAction(userId, "CREATE_PROJECT", "PROJECT", project.getId(), 
+            "Created project: " + projectId, null);
+        
+        // Send notification email to admin about new project (non-blocking)
         try {
             emailNotificationService.sendNewProjectNotificationToAdmin(project, user);
         } catch (Exception e) {
-            // Log error but don't fail project creation
+            // Log error but don't fail project creation if email fails
             logger.error("Failed to send new project notification to admin: {}", e.getMessage());
         }
         
         return convertToDTO(project);
     }
     
+    /**
+     * Retrieves all projects from the database
+     * 
+     * @return List of all projects as DTOs
+     */
     public List<ProjectDTO> getAllProjects() {
         return projectRepository.findAllWithAttachments().stream()
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
     }
     
+    /**
+     * Retrieves all projects created by a specific user
+     * 
+     * @param userId ID of the user whose projects to retrieve
+     * @return List of user's projects as DTOs
+     */
     public List<ProjectDTO> getUserProjects(Long userId) {
         return projectRepository.findByLoggedById(userId).stream()
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
     }
     
+    /**
+     * Retrieves a project by its database ID
+     * 
+     * @param projectId Database ID of the project
+     * @return Project as DTO
+     * @throws RuntimeException if project not found
+     */
     public ProjectDTO getProjectById(Long projectId) {
         Project project = projectRepository.findById(projectId).orElseThrow();
-        // Force load attachments
+        
+        // Force load attachments (lazy loading trigger)
         if (project.getAttachments() != null) {
-            project.getAttachments().size(); // Trigger lazy loading
+            project.getAttachments().size();
         }
+        
         return convertToDTO(project);
     }
     
+    /**
+     * Retrieves a project by its unique project ID (e.g., FNBPJ000123)
+     * 
+     * @param projectId Unique project identifier string
+     * @return Project as DTO
+     * @throws RuntimeException if project not found
+     */
     public ProjectDTO getProjectByProjectId(String projectId) {
         Project project = projectRepository.findByProjectId(projectId)
             .orElseThrow(() -> new RuntimeException("Project not found with ID: " + projectId));
-        // Force load attachments
+        
+        // Force load attachments (lazy loading trigger)
         if (project.getAttachments() != null) {
-            project.getAttachments().size(); // Trigger lazy loading
+            project.getAttachments().size();
         }
+        
         return convertToDTO(project);
     }
     
+    /**
+     * Updates an existing project
+     * 
+     * Only the project creator can update, and only within 15 minutes of creation.
+     * This prevents unauthorized edits and ensures data integrity.
+     * 
+     * @param projectId Database ID of the project to update
+     * @param dto Updated project data
+     * @param userId ID of the user attempting to update
+     * @return Updated project as DTO
+     * @throws RuntimeException if user is not the creator or time limit exceeded
+     */
     public ProjectDTO updateProject(Long projectId, ProjectDTO dto, Long userId) {
         Project project = projectRepository.findById(projectId).orElseThrow();
         
-        // Check if user is the creator
+        // Authorization check: Only the creator can update
         if (!project.getLoggedBy().getId().equals(userId)) {
             throw new RuntimeException("You can only edit your own projects");
         }
         
-        // Check if within 15 minutes
+        // Time limit check: Projects can only be edited within 15 minutes of creation
         LocalDateTime now = LocalDateTime.now();
         Duration duration = Duration.between(project.getCreatedAt(), now);
         if (duration.toMinutes() > 15) {
             throw new RuntimeException("Projects can only be edited within 15 minutes of creation");
         }
         
+        // Update project fields
         project.setProjectName(dto.getProjectName());
         project.setDepartment(dto.getDepartment());
         project.setBranch(dto.getBranch());
@@ -150,22 +235,39 @@ public class ProjectService {
         project.setLineManagerName(dto.getLineManagerName());
         project.setPriorityLevel(Project.PriorityLevel.valueOf(dto.getPriorityLevel()));
         
+        // Save updated project
         project = projectRepository.save(project);
+        
+        // Log the update action
         logService.logAction(userId, "UPDATE_PROJECT", "PROJECT", projectId, 
             "Updated project: " + project.getProjectId(), null);
         
         return convertToDTO(project);
     }
     
+    /**
+     * Soft deletes a project (marks as deleted, doesn't remove from database)
+     * 
+     * Only admins can delete projects. The project is marked as deleted with
+     * a deletion reason and timestamp. The original creator is notified.
+     * 
+     * @param projectId Database ID of the project to delete
+     * @param deletionReason Reason for deletion (required)
+     * @param adminId ID of the admin performing the deletion
+     * @return Deleted project as DTO
+     * @throws RuntimeException if project is already deleted
+     */
     @Transactional
     public ProjectDTO deleteProject(Long projectId, String deletionReason, Long adminId) {
         Project project = projectRepository.findById(projectId).orElseThrow();
         User admin = userRepository.findById(adminId).orElseThrow();
         
+        // Check if already deleted
         if (project.getIsDeleted() != null && project.getIsDeleted()) {
             throw new RuntimeException("Project is already deleted");
         }
         
+        // Perform soft delete
         project.setIsDeleted(true);
         project.setDeletedAt(LocalDateTime.now());
         project.setDeletedBy(admin);
@@ -173,7 +275,7 @@ public class ProjectService {
         
         project = projectRepository.save(project);
         
-        // Notify the user who created the project
+        // Notify the user who created the project about the deletion
         notificationService.createNotification(
             project.getLoggedBy().getId(),
             project.getId(),
@@ -182,24 +284,59 @@ public class ProjectService {
             "Your project " + project.getProjectId() + " has been deleted. Reason: " + deletionReason
         );
         
+        // Log the deletion action
         logService.logAction(adminId, "DELETE_PROJECT", "PROJECT", projectId, 
             "Deleted project: " + project.getProjectId() + ". Reason: " + deletionReason, null);
         
         return convertToDTO(project);
     }
     
+    /**
+     * Retrieves deleted projects
+     * 
+     * Admins can see all deleted projects, while regular users can only
+     * see projects they created that were deleted.
+     * 
+     * @param userId ID of the requesting user
+     * @param role Role of the requesting user (ADMIN or NORMAL_USER)
+     * @return List of deleted projects as DTOs
+     */
     public List<ProjectDTO> getDeletedProjects(Long userId, String role) {
         List<Project> deletedProjects;
+        
         if ("ADMIN".equals(role)) {
+            // Admins can see all deleted projects
             deletedProjects = projectRepository.findDeletedProjects();
         } else {
+            // Regular users can only see their own deleted projects
             deletedProjects = projectRepository.findDeletedProjectsByUser(userId);
         }
+        
         return deletedProjects.stream()
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
     }
     
+    // ==================== STATUS MANAGEMENT ====================
+    
+    /**
+     * Updates the status of a project
+     * 
+     * This is a critical operation that:
+     * - Validates sign-off completion before allowing status changes
+     * - Records status history for audit trail
+     * - Sends notifications to project creator
+     * - Handles rejection reasons if status is REJECTED
+     * 
+     * Sign-off validation: If email approvals exist, they must all be
+     * responded to before status can be changed (except for SIGN_OFF status itself).
+     * 
+     * @param projectId Database ID of the project
+     * @param statusUpdate DTO containing new status and optional rejection reason
+     * @param adminId ID of the admin updating the status
+     * @return Updated project as DTO
+     * @throws RuntimeException if sign-off not complete or project not found
+     */
     @Transactional
     public ProjectDTO updateProjectStatus(Long projectId, StatusUpdateDTO statusUpdate, Long adminId) {
         logger.info("=== UPDATE PROJECT STATUS SERVICE CALLED ===");
@@ -302,6 +439,21 @@ public class ProjectService {
         return result;
     }
     
+    // ==================== DTO CONVERSION ====================
+    
+    /**
+     * Converts a Project entity to a ProjectDTO
+     * 
+     * This method handles:
+     * - Basic field mapping
+     * - Attachment conversion
+     * - Status history lookup for rejection reasons
+     * - Formatting of updatedBy name from email
+     * - Status update timestamp retrieval
+     * 
+     * @param project Project entity to convert
+     * @return ProjectDTO with all relevant data
+     */
     private ProjectDTO convertToDTO(Project project) {
         ProjectDTO dto = new ProjectDTO();
         dto.setId(project.getId());
@@ -329,7 +481,8 @@ public class ProjectService {
         }
         dto.setDeletionReason(project.getDeletionReason());
         
-        // Get latest rejection reason if status is REJECTED
+        // Retrieve rejection reason if project status is REJECTED
+        // This looks up the most recent rejection in status history
         if ("REJECTED".equals(project.getStatus())) {
             List<StatusHistory> rejectionHistory = statusHistoryRepository.findRejectionHistoryByProjectId(project.getId());
             if (!rejectionHistory.isEmpty()) {
@@ -337,17 +490,50 @@ public class ProjectService {
             }
         }
         
-        // Get latest status update to find who updated it and when
+        // Retrieve the latest status update information
+        // This includes who updated the status and when it was updated
         List<StatusHistory> latestHistory = statusHistoryRepository.findLatestByProjectId(project.getId());
         if (!latestHistory.isEmpty()) {
             StatusHistory latest = latestHistory.get(0);
+            
+            // Format the "Updated By" field to show user name instead of F-number
             if (latest.getUpdatedBy() != null) {
-                dto.setUpdatedBy(latest.getUpdatedBy().getFNumber());
+                User updatedByUser = latest.getUpdatedBy();
+                
+                // Default to F-number, but try to extract name from email
+                String updatedByName = updatedByUser.getFNumber();
+                
+                // If user has an email, extract and format the name
+                // Example: "francis.kontoh@firstnationalbank.com.gh" -> "Francis Kontoh"
+                if (updatedByUser.getEmail() != null && updatedByUser.getEmail().contains("@")) {
+                    String emailUsername = updatedByUser.getEmail().split("@")[0];
+                    String[] nameParts = emailUsername.split("\\.");
+                    
+                    // Format each part with proper capitalization
+                    if (nameParts.length >= 2) {
+                        StringBuilder formattedName = new StringBuilder();
+                        for (String part : nameParts) {
+                            if (!part.isEmpty()) {
+                                if (formattedName.length() > 0) {
+                                    formattedName.append(" ");
+                                }
+                                // Capitalize first letter, lowercase the rest
+                                formattedName.append(part.substring(0, 1).toUpperCase())
+                                           .append(part.substring(1).toLowerCase());
+                            }
+                        }
+                        updatedByName = formattedName.toString();
+                    }
+                }
+                
+                dto.setUpdatedBy(updatedByName);
             }
+            
+            // Set the timestamp of the last status update
             dto.setStatusUpdatedAt(latest.getCreatedAt());
         }
         
-        // Convert attachments
+        // Convert attachment entities to DTOs
         List<AttachmentDTO> attachmentDTOs = new ArrayList<>();
         if (project.getAttachments() != null && !project.getAttachments().isEmpty()) {
             attachmentDTOs = project.getAttachments().stream()

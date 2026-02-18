@@ -3,6 +3,20 @@ package com.fnb.tracking.model;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
+/**
+ * User Entity
+ * 
+ * Represents a user account in the system. Each user has:
+ * - A unique F-number (employee identifier)
+ * - A role (ADMIN, NORMAL_USER, or REVIEWER)
+ * - Email address (optional, used for notifications)
+ * - Active status flag
+ * 
+ * The REVIEWER role is dynamically assigned based on pending email approvals
+ * and is not permanently stored in the database.
+ * 
+ * Maps to the "users" table in the database.
+ */
 @Entity
 @Table(name = "users")
 public class User {
@@ -29,19 +43,37 @@ public class User {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
     
+    // ==================== JPA LIFECYCLE CALLBACKS ====================
+    
+    /**
+     * Automatically sets creation and update timestamps when entity is first persisted
+     */
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
     }
     
+    /**
+     * Automatically updates the updatedAt timestamp whenever entity is modified
+     */
     @PreUpdate
     protected void onUpdate() {
         updatedAt = LocalDateTime.now();
     }
     
+    // ==================== ENUMS ====================
+    
+    /**
+     * User roles in the system
+     * - ADMIN: Full system access
+     * - NORMAL_USER: Can create and view own projects
+     * - REVIEWER: Can approve/reject projects (dynamically assigned)
+     */
     public enum Role {
-        ADMIN, NORMAL_USER
+        ADMIN,        // Administrator with full access
+        NORMAL_USER,  // Regular user who can create projects
+        REVIEWER      // User with pending approvals (dynamically assigned)
     }
     
     // Getters and Setters

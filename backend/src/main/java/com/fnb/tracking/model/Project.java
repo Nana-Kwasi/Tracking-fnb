@@ -4,6 +4,19 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * Project Entity
+ * 
+ * Represents a project request in the system. Each project has:
+ * - A unique project ID (e.g., FNBPJ000123)
+ * - Project details (name, department, branch, description, etc.)
+ * - Status tracking (PENDING, ACCEPTED, REJECTED, etc.)
+ * - Priority level (LOW, MEDIUM, HIGH)
+ * - Soft delete capability (isDeleted flag)
+ * - Relationships to change requests and attachments
+ * 
+ * Maps to the "projects" table in the database.
+ */
 @Entity
 @Table(name = "projects")
 public class Project {
@@ -72,19 +85,34 @@ public class Project {
     @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     private List<Attachment> attachments;
     
+    // ==================== JPA LIFECYCLE CALLBACKS ====================
+    
+    /**
+     * Automatically sets creation and update timestamps when entity is first persisted
+     */
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
     }
     
+    /**
+     * Automatically updates the updatedAt timestamp whenever entity is modified
+     */
     @PreUpdate
     protected void onUpdate() {
         updatedAt = LocalDateTime.now();
     }
     
+    // ==================== ENUMS ====================
+    
+    /**
+     * Priority levels for projects
+     */
     public enum PriorityLevel {
-        LOW, MEDIUM, HIGH
+        LOW,    // Low priority projects
+        MEDIUM, // Medium priority projects
+        HIGH    // High priority projects
     }
     
     // Getters and Setters

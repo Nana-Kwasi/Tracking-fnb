@@ -80,20 +80,7 @@ public class EmailNotificationService {
     
     @Transactional
     public List<EmailNotificationDTO> createSignOffEmails(Long projectId, Long changeRequestId, List<String> emails, Long initiatedByUserId) {
-        logger.error("==========================================");
-        logger.error("=== CREATE SIGN-OFF EMAILS CALLED ===");
-        logger.error("Project ID: {}", projectId);
-        logger.error("Change Request ID: {}", changeRequestId);
-        logger.error("Emails: {}", emails);
-        logger.error("Initiated By User ID: {}", initiatedByUserId);
-        logger.error("==========================================");
-        
-        logger.info("=== CREATE SIGN-OFF EMAILS CALLED ===");
-        logger.info("Project ID: {}, Change Request ID: {}, Emails: {}, Initiated By: {}", 
-                projectId, changeRequestId, emails, initiatedByUserId);
-        
         if (emails == null || emails.isEmpty()) {
-            logger.error("ERROR: Email list is empty");
             throw new RuntimeException("Email list cannot be empty");
         }
         
@@ -103,9 +90,7 @@ public class EmailNotificationService {
         final String projectIdentifier;
         final String loggedByName;
         
-        logger.error("Looking up user with ID: {}", initiatedByUserId);
         User initiatedBy = userRepository.findById(initiatedByUserId).orElseThrow();
-        logger.error("Found user: {}", initiatedBy.getFNumber());
         
         if (projectId != null) {
             project = projectRepository.findById(projectId).orElseThrow();
@@ -137,8 +122,6 @@ public class EmailNotificationService {
                         || n.getEmailStatus() == EmailNotification.EmailStatus.SENT);
         
         if (hasPending) {
-            logger.error("Cannot re-initiate sign-off emails. There are pending emails for this {}.",
-                    projectId != null ? "project" : "change request");
             throw new RuntimeException("Sign-off emails have already been sent and are pending. Please wait for responses.");
         }
         
@@ -147,19 +130,16 @@ public class EmailNotificationService {
             existingNotifications.stream().allMatch(n -> n.getEmailStatus() == EmailNotification.EmailStatus.FAILED);
         
         if (!allFailed && !existingNotifications.isEmpty()) {
-            logger.error("Cannot re-initiate sign-off emails. Some emails have already been responded to.");
             throw new RuntimeException("Cannot re-initiate sign-off emails. Some emails have already been responded to.");
         }
         
         // Clear existing notifications only if all failed or if we're allowed to proceed
         if (!existingNotifications.isEmpty()) {
-            logger.info("Clearing {} existing failed notifications", existingNotifications.size());
             existingNotifications.forEach(emailNotificationRepository::delete);
         }
         
         // Generate unique approval request ID for this batch
         String approvalRequestId = generateApprovalRequestId(projectId, changeRequestId);
-        logger.info("Generated Approval Request ID: {}", approvalRequestId);
         
         // Create email notifications
         List<EmailNotification> notifications = emails.stream()
@@ -222,17 +202,9 @@ public class EmailNotificationService {
         
         // Send all emails immediately (in parallel)
         if (!savedNotifications.isEmpty()) {
-            logger.info("=== SENDING ALL {} EMAILS IN PARALLEL ===", totalNotifications);
-            
             // Prepare all email sending operations in parallel
             List<Mono<EmailSendResult>> emailMonos = savedNotifications.stream()
                 .map(notification -> {
-                    logger.info("--- Preparing email {}/{} for parallel send ---", 
-                        notification.getSequenceNumber(), totalNotifications);
-                    logger.info("Recipient: {}", notification.getRecipientEmail());
-                    logger.info("Notification ID: {}", notification.getId());
-                    logger.info("Approval Request ID: {}", notification.getApprovalRequestId());
-                    
                     String finalApprovalRequestId = notification.getApprovalRequestId();
                     if (finalApprovalRequestId == null || finalApprovalRequestId.isEmpty()) {
                         finalApprovalRequestId = generateApprovalRequestId(
@@ -258,9 +230,6 @@ public class EmailNotificationService {
                     return emailResponseMono
                         .map(response -> new EmailSendResult(notification, response, null))
                         .onErrorResume(error -> {
-                            logger.error("=== EXCEPTION SENDING EMAIL TO {} ===", notification.getRecipientEmail());
-                            logger.error("Exception type: {}", error.getClass().getName());
-                            logger.error("Exception message: {}", error.getMessage());
                             return Mono.just(new EmailSendResult(notification, null, error));
                         });
                 })
@@ -268,8 +237,6 @@ public class EmailNotificationService {
             
             // Wait for all emails to complete (in parallel)
             try {
-                logger.info("Waiting for all {} emails to complete in parallel...", emailMonos.size());
-                
                 // Use Flux.merge to execute all Monos in parallel and collect results
                 List<EmailSendResult> results = Flux.merge(emailMonos)
                     .collectList()
@@ -315,33 +282,16 @@ public class EmailNotificationService {
                             
                             emailNotificationRepository.save(notification);
                             successCount++;
-                            logger.info("Email {} sent successfully (eid: {})", 
-                                notification.getRecipientEmail(), 
-                                notification.getEmailServiceId() != null ? notification.getEmailServiceId() : "N/A");
                         } else {
                             notification.setEmailStatus(EmailNotification.EmailStatus.FAILED);
                             emailNotificationRepository.save(notification);
                             failCount++;
-                            logger.error("Email {} failed to send", notification.getRecipientEmail());
-                            if (result.error != null) {
-                                logger.error("Error: {}", result.error.getMessage());
-                            }
                         }
                     } catch (Exception e) {
                         failCount++;
-                        logger.error("Error updating notification {} after send: {}", 
-                            notification.getId(), e.getMessage(), e);
                     }
                 }
-                
-                logger.info("=== EMAIL SENDING SUMMARY ===");
-                logger.info("Total emails: {}", totalNotifications);
-                logger.info("Successfully sent: {}", successCount);
-                logger.info("Failed: {}", failCount);
-                logger.info("========================================");
             } catch (Exception e) {
-                logger.error("=== ERROR WAITING FOR PARALLEL EMAIL SENDING ===");
-                logger.error("Exception: {}", e.getMessage(), e);
                 // Mark all as failed if we can't complete
                 for (EmailNotification notification : savedNotifications) {
                     if (notification.getEmailStatus() == EmailNotification.EmailStatus.PENDING) {
@@ -350,8 +300,6 @@ public class EmailNotificationService {
                     }
                 }
             }
-        } else {
-            logger.error("WARNING: No notifications to send!");
         }
         
         // Refresh notifications from database to get latest status
@@ -366,18 +314,6 @@ public class EmailNotificationService {
     
     @Transactional
     public void sendNextEmailInSequence(EmailNotification notification, String projectName, String projectIdentifier, String loggedByName) {
-        logger.error("==========================================");
-        logger.error("=== SEND EMAIL IN SEQUENCE START ===");
-        logger.error("Notification ID: {}", notification.getId());
-        logger.error("Current Status: {}", notification.getEmailStatus());
-        logger.error("Recipient: {}", notification.getRecipientEmail());
-        logger.error("Sequence Number: {}", notification.getSequenceNumber());
-        logger.error("Project Name: {}", projectName);
-        logger.error("Project ID: {}", projectIdentifier);
-        logger.error("Logged By: {}", loggedByName);
-        logger.error("==========================================");
-        
-        logger.info("=== SEND EMAIL IN SEQUENCE START ===");
         logger.info("Notification ID: {}", notification.getId());
         logger.info("Current Status: {}", notification.getEmailStatus());
         logger.info("Recipient: {}", notification.getRecipientEmail());
@@ -860,8 +796,6 @@ public class EmailNotificationService {
      */
     @Transactional
     public void processFetchedResponses(List<Map<String, Object>> records) {
-        logger.info("Processing {} fetched email responses", records.size());
-        
         for (Map<String, Object> record : records) {
             try {
                 // Extract key fields
@@ -872,11 +806,7 @@ public class EmailNotificationService {
                 String decision = getStringValue(record, "decision", "DECISION");
                 String remark = getStringValue(record, "remark", "REMARK");
                 
-                logger.info("Processing email - EID: {}, ApprovalRequestId: {}, Decision: {}, Remark: {}", 
-                    eid, approvalRequestId, decision, remark);
-                
                 if (approvalRequestId == null || approvalRequestId.isEmpty()) {
-                    logger.warn("No approvalRequestId found, skipping record");
                     continue;
                 }
                 
@@ -889,7 +819,6 @@ public class EmailNotificationService {
                         try {
                             projectId = Long.parseLong(parts[1]);
                         } catch (NumberFormatException e) {
-                            logger.error("Invalid project ID in approvalRequestId: {}", approvalRequestId);
                             continue;
                         }
                     }
@@ -899,12 +828,10 @@ public class EmailNotificationService {
                         try {
                             changeRequestId = Long.parseLong(parts[1]);
                         } catch (NumberFormatException e) {
-                            logger.error("Invalid change request ID in approvalRequestId: {}", approvalRequestId);
                             continue;
                         }
                     }
                 } else {
-                    logger.warn("Unknown approvalRequestId format: {}", approvalRequestId);
                     continue;
                 }
                 
@@ -920,7 +847,6 @@ public class EmailNotificationService {
                     } catch (Exception e) {
                         // Status update failed (likely because not all approvals complete yet) - that's OK
                         // The notification is still updated correctly
-                        logger.warn("Status update skipped (will retry when all approvals complete): {}", e.getMessage());
                     }
                 }
                 
@@ -928,7 +854,7 @@ public class EmailNotificationService {
                 updateNotificationFromEmailResponse(record, eid, approvalRequestId, toEmail, replyFrom, decision, remark);
                 
             } catch (Exception e) {
-                logger.error("Error processing email response: {}", e.getMessage(), e);
+                // Silent error handling
             }
         }
     }
@@ -936,7 +862,7 @@ public class EmailNotificationService {
     /**
      * Update project status based on email decision
      */
-    private void updateProjectStatusFromEmail(Long projectId, String decision, String remark) {
+    public void updateProjectStatusFromEmail(Long projectId, String decision, String remark) {
         try {
             Project project = projectRepository.findById(projectId).orElse(null);
             if (project == null) {
@@ -960,9 +886,6 @@ public class EmailNotificationService {
             }
             
             if (!newStatus.equals(currentStatus)) {
-                logger.info("Updating project {} status from {} to {} (decision: {})", 
-                    projectId, currentStatus, newStatus, decision);
-                
                 // Create status update DTO
                 com.fnb.tracking.dto.StatusUpdateDTO statusUpdate = new com.fnb.tracking.dto.StatusUpdateDTO();
                 statusUpdate.setStatus(newStatus);
@@ -978,22 +901,17 @@ public class EmailNotificationService {
                 
                 if (admin != null) {
                     projectService.updateProjectStatus(projectId, statusUpdate, admin.getId());
-                    logger.info("Successfully updated project {} status to {}", projectId, newStatus);
-                } else {
-                    logger.error("No admin user found to update project status");
                 }
-            } else {
-                logger.info("Project {} status unchanged: {}", projectId, currentStatus);
             }
         } catch (Exception e) {
-            logger.error("Error updating project status: {}", e.getMessage(), e);
+            // Silent error handling
         }
     }
     
     /**
      * Update change request status based on email decision
      */
-    private void updateChangeRequestStatusFromEmail(Long changeRequestId, String decision, String remark) {
+    public void updateChangeRequestStatusFromEmail(Long changeRequestId, String decision, String remark) {
         try {
             ChangeRequest changeRequest = changeRequestRepository.findById(changeRequestId).orElse(null);
             if (changeRequest == null) {
@@ -1014,9 +932,6 @@ public class EmailNotificationService {
             }
             
             if (!newStatus.equals(currentStatus)) {
-                logger.info("Updating change request {} status from {} to {} (decision: {})", 
-                    changeRequestId, currentStatus, newStatus, decision);
-                
                 // Create status update DTO
                 com.fnb.tracking.dto.StatusUpdateDTO statusUpdate = new com.fnb.tracking.dto.StatusUpdateDTO();
                 statusUpdate.setStatus(newStatus);
@@ -1032,15 +947,10 @@ public class EmailNotificationService {
                 
                 if (admin != null) {
                     changeRequestService.updateChangeRequestStatus(changeRequestId, statusUpdate, admin.getId());
-                    logger.info("Successfully updated change request {} status to {}", changeRequestId, newStatus);
-                } else {
-                    logger.error("No admin user found to update change request status");
                 }
-            } else {
-                logger.info("Change request {} status unchanged: {}", changeRequestId, currentStatus);
             }
-        } catch (Exception e) {
-            logger.error("Error updating change request status: {}", e.getMessage(), e);
+                    } catch (Exception e) {
+            // Silent error handling
         }
     }
     
@@ -1058,7 +968,6 @@ public class EmailNotificationService {
                 List<EmailNotification> byEid = emailNotificationRepository.findByEmailServiceId(eid);
                 if (!byEid.isEmpty()) {
                     notification = byEid.get(0);
-                    logger.info("Found notification {} by EID: {}", notification.getId(), eid);
                 }
             }
             
@@ -1074,8 +983,6 @@ public class EmailNotificationService {
                     .orElse(null);
                 
                 if (notification != null) {
-                    logger.info("Found notification {} by approvalRequestId + toEmail: {} / {}", 
-                        notification.getId(), approvalRequestId, toEmail);
                     // Set the eid so next time we can find it by eid
                     if (eid != null && !eid.isEmpty()) {
                         notification.setEmailServiceId(eid);
@@ -1084,8 +991,6 @@ public class EmailNotificationService {
             }
             
             if (notification == null) {
-                logger.warn("No notification found for EID: {}, ApprovalRequestId: {}, ToEmail: {}", 
-                    eid, approvalRequestId, toEmail);
                 return;
             }
             
@@ -1106,10 +1011,10 @@ public class EmailNotificationService {
             
             // Mark as RESPONDED if there's a decision
             if (decision != null && !decision.isEmpty()) {
-                notification.setEmailStatus(EmailNotification.EmailStatus.RESPONDED);
-                if (notification.getEmailRespondedAt() == null) {
-                    notification.setEmailRespondedAt(LocalDateTime.now());
-                }
+                        notification.setEmailStatus(EmailNotification.EmailStatus.RESPONDED);
+                        if (notification.getEmailRespondedAt() == null) {
+                            notification.setEmailRespondedAt(LocalDateTime.now());
+                        }
             }
             
             // Parse and set acknowledged_at timestamp from API response
@@ -1119,7 +1024,7 @@ public class EmailNotificationService {
                     LocalDateTime acknowledgedAt = parseDateTime(acknowledgedMessageAt);
                     notification.setAcknowledgedAt(acknowledgedAt);
                 } catch (Exception e) {
-                    logger.warn("Failed to parse acknowledgedMessageAt '{}': {}", acknowledgedMessageAt, e.getMessage());
+                    // Silent error handling
                 }
             }
             
@@ -1127,16 +1032,14 @@ public class EmailNotificationService {
             try {
                 String responseJson = objectMapper.writeValueAsString(record);
                 notification.setResponseData(responseJson);
-            } catch (Exception e) {
-                logger.warn("Failed to serialize response data: {}", e.getMessage());
+                        } catch (Exception e) {
+                // Silent error handling
             }
             
             emailNotificationRepository.save(notification);
-            logger.info("Updated notification {} (EID: {}, ToEmail: {}) with decision: {}", 
-                notification.getId(), eid, toEmail, decision);
-            
-        } catch (Exception e) {
-            logger.error("Error updating notification: {}", e.getMessage(), e);
+                
+            } catch (Exception e) {
+            // Silent error handling
         }
     }
     
@@ -1145,20 +1048,16 @@ public class EmailNotificationService {
      */
     @Transactional
     public void acknowledgeMessage(String eid) {
-        logger.info("Acknowledging message with EID: {}", eid);
-        
         // Find notification by emailServiceId
         List<EmailNotification> notifications = emailNotificationRepository.findByEmailServiceId(eid);
         
         if (notifications.isEmpty()) {
-            logger.warn("No notification found for EID: {}", eid);
             return;
         }
         
         EmailNotification notification = notifications.get(0);
         notification.setAcknowledgedAt(LocalDateTime.now());
         emailNotificationRepository.save(notification);
-        logger.info("Acknowledged notification {} with EID: {}", notification.getId(), eid);
     }
     
     /**
@@ -1408,20 +1307,28 @@ public class EmailNotificationService {
      */
     private String buildApprovalEmailBodyForNotification(String projectName, String projectIdentifier, String loggedByName) {
         StringBuilder body = new StringBuilder();
-        body.append("Dear Reviewer,\n\n");
-        body.append("You are requested to sign off on the following project:\n\n");
-        body.append("Project Name: ").append(projectName).append("\n");
-        body.append("Project ID: ").append(projectIdentifier).append("\n");
-        body.append("Logged By: ").append(loggedByName).append("\n\n");
-        body.append("Please review the project details and provide your approval or rejection.\n\n");
-        body.append("Thank you.");
+        body.append("Dear Reviewer,\n");
+        body.append("\n");
+        body.append("You are required to sign off on the following project:\n");
+        body.append("\n");
+        body.append("• Project Name: ").append(projectName).append("\n");
+        body.append("• Project ID: ").append(projectIdentifier).append("\n");
+        body.append("• Logged By: ").append(loggedByName).append("\n");
+        body.append("\n");
+        body.append("Next Steps:\n");
+        body.append("Please review the project details and respond to this email to complete the sign-off process.\n");
+        body.append("\n");
+        body.append("Regards,\n");
+        body.append("Project Tracking System");
         return body.toString();
     }
     
     private String buildNewProjectEmailBody(Project project, User loggedByUser) {
         StringBuilder body = new StringBuilder();
-        body.append("Dear Admin,\n\n");
-        body.append("A new project has been logged in the system:\n\n");
+        body.append("Dear Admin,\n");
+        body.append("\n");
+        body.append("A new project has been logged in the system:\n");
+        body.append("\n");
         body.append("Project Name: ").append(project.getProjectName()).append("\n");
         body.append("Project ID: ").append(project.getProjectId()).append("\n");
         body.append("Department: ").append(project.getDepartment() != null ? project.getDepartment() : "N/A").append("\n");
@@ -1429,26 +1336,66 @@ public class EmailNotificationService {
         body.append("Priority: ").append(project.getPriorityLevel() != null ? project.getPriorityLevel() : "N/A").append("\n");
         body.append("Logged By: ").append(project.getLoggedByName() != null ? project.getLoggedByName() : loggedByUser.getFNumber()).append("\n");
         if (project.getDescription() != null && !project.getDescription().isEmpty()) {
-            body.append("\nDescription:\n").append(project.getDescription()).append("\n");
+            body.append("\n");
+            body.append("Description:\n");
+            body.append(project.getDescription()).append("\n");
         }
-        body.append("\nPlease review the project details in the system.\n\n");
-        body.append("Thank you.");
+        body.append("\n");
+        body.append("Please review the project details in the system.\n");
+        body.append("\n");
+        body.append("Regards,\n");
+        body.append("Project Tracking System");
         return body.toString();
     }
     
     private String buildProjectUpdateEmailBody(Project project, User adminUser, String updateDetails) {
         StringBuilder body = new StringBuilder();
-        body.append("Dear ").append(project.getLoggedByName() != null ? project.getLoggedByName() : project.getLoggedBy().getFNumber()).append(",\n\n");
-        body.append("Your project has been updated by an administrator:\n\n");
-        body.append("Project Name: ").append(project.getProjectName()).append("\n");
-        body.append("Project ID: ").append(project.getProjectId()).append("\n");
-        body.append("Current Status: ").append(project.getStatus()).append("\n");
-        body.append("Updated By: ").append(adminUser.getFNumber()).append("\n");
-        if (updateDetails != null && !updateDetails.isEmpty()) {
-            body.append("\nUpdate Details:\n").append(updateDetails).append("\n");
+        body.append("Dear ").append(project.getLoggedByName() != null ? project.getLoggedByName() : project.getLoggedBy().getFNumber()).append(",\n");
+        body.append("\n");
+        body.append("Your project has been updated by an administrator. Please see the change details below:\n");
+        body.append("\n");
+        body.append("Project Summary\n");
+        body.append("• Project Name: ").append(project.getProjectName()).append("\n");
+        body.append("• Project ID: ").append(project.getProjectId()).append("\n");
+        body.append("• Updated By: ").append(adminUser.getFNumber()).append("\n");
+        
+        // Parse status change from updateDetails if available
+        if (updateDetails != null && updateDetails.contains("Status changed from")) {
+            String[] parts = updateDetails.split("Status changed from ");
+            if (parts.length > 1) {
+                String statusPart = parts[1];
+                String[] statusParts = statusPart.split(" to ");
+                if (statusParts.length == 2) {
+                    String previousStatus = statusParts[0].trim();
+                    String currentStatus = statusParts[1].trim();
+                    // Remove any additional text after status
+                    if (currentStatus.contains("\n")) {
+                        currentStatus = currentStatus.substring(0, currentStatus.indexOf("\n"));
+                    }
+                    body.append("\n");
+                    body.append("Status Change\n");
+                    body.append("• Previous Status: ").append(previousStatus).append("\n");
+                    body.append("• Current Status: ").append(currentStatus).append("\n");
+                }
+            }
         }
-        body.append("\nPlease check the project details in the system for more information.\n\n");
-        body.append("Thank you.");
+        
+        if (updateDetails != null && !updateDetails.isEmpty()) {
+            body.append("\n");
+            body.append("Update Details\n");
+            body.append(updateDetails);
+            if (!updateDetails.endsWith("\n") && !updateDetails.endsWith(".")) {
+                body.append(".");
+            }
+            body.append("\n");
+        }
+        
+        body.append("\n");
+        body.append("Action Required\n");
+        body.append("Please check the project details in the system for more information regarding this change.\n");
+        body.append("\n");
+        body.append("Thank you,\n");
+        body.append("Project Tracking System");
         return body.toString();
     }
     
@@ -1630,31 +1577,21 @@ public class EmailNotificationService {
     */
     
     /**
-     * Get admin email - use stored email or derive from F-number
+     * Get admin email - use stored email only
      */
     private String getAdminEmail(User admin) {
-        // First try stored email
         if (admin.getEmail() != null && !admin.getEmail().trim().isEmpty()) {
             return admin.getEmail().trim();
-        }
-        // Fallback to F-number pattern
-        if (admin.getFNumber() != null && !admin.getFNumber().isEmpty()) {
-            return admin.getFNumber().toLowerCase() + "@firstnationalbank.com.gh";
         }
         return null;
     }
     
     /**
-     * Get user email - use stored email or derive from F-number
+     * Get user email - use stored email only
      */
     private String getUserEmail(User user) {
-        // First try stored email
         if (user.getEmail() != null && !user.getEmail().trim().isEmpty()) {
             return user.getEmail().trim();
-        }
-        // Fallback to F-number pattern
-        if (user.getFNumber() != null && !user.getFNumber().isEmpty()) {
-            return user.getFNumber().toLowerCase() + "@firstnationalbank.com.gh";
         }
         return null;
     }

@@ -1,6 +1,7 @@
 package com.fnb.tracking.controller;
 
 import com.fnb.tracking.dto.LoginRequest;
+import com.fnb.tracking.dto.Login2FARequest;
 import com.fnb.tracking.dto.LoginResponse;
 import com.fnb.tracking.service.AuthService;
 import jakarta.validation.Valid;
@@ -52,8 +53,13 @@ public class AuthController {
         }
     }
     
-    // COMMENTED OUT: 2FA verification endpoint - authentication now completes in login endpoint
-    /*
+    /**
+     * 2FA Verification Endpoint
+     * 
+     * Completes the authentication process after initial login.
+     * The login endpoint returns a temporary token with authId.
+     * This endpoint verifies the 2FA with LDAP and returns the final session token.
+     */
     @PostMapping("/verify-2fa")
     public ResponseEntity<?> verify2FA(@Valid @RequestBody Login2FARequest request) {
         logger.info("=== VERIFY-2FA ENDPOINT CALLED ===");
@@ -88,5 +94,5 @@ public class AuthController {
                 .body(Map.of("message", "Internal server error", "error", "INTERNAL_ERROR"));
         }
     }
-    */
+    
 }

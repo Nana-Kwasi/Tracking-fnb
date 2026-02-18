@@ -778,13 +778,19 @@ public class EmailServiceClient {
     
     private String buildApprovalEmailBody(String projectName, String projectId, String loggedByName) {
         StringBuilder body = new StringBuilder();
-        body.append("Dear Reviewer,\n\n");
-        body.append("You are required to sign off on the following project:\n\n");
-        body.append("Project Name: ").append(projectName).append("\n");
-        body.append("Project ID: ").append(projectId).append("\n");
-        body.append("Logged By: ").append(loggedByName).append("\n\n");
-        body.append("Please review and respond to this email to complete the sign-off process.\n\n");
-        body.append("Thank you.");
+        body.append("Dear Reviewer,\n");
+        body.append("\n");
+        body.append("You are required to sign off on the following project:\n");
+        body.append("\n");
+        body.append("• Project Name: ").append(projectName).append("\n");
+        body.append("• Project ID: ").append(projectId).append("\n");
+        body.append("• Logged By: ").append(loggedByName).append("\n");
+        body.append("\n");
+        body.append("Next Steps:\n");
+        body.append("Please review the project details and respond to this email to complete the sign-off process.\n");
+        body.append("\n");
+        body.append("Regards,\n");
+        body.append("Project Tracking System");
         return body.toString();
     }
     

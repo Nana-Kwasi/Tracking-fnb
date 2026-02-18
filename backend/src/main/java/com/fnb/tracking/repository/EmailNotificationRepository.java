@@ -61,10 +61,13 @@ public interface EmailNotificationRepository extends JpaRepository<EmailNotifica
     @Query("SELECT e FROM EmailNotification e WHERE e.approvalRequestId = :approvalRequestId")
     List<EmailNotification> findByApprovalRequestId(@Param("approvalRequestId") String approvalRequestId);
     
-    @Query("SELECT e FROM EmailNotification e WHERE e.recipientEmail = :email ORDER BY e.createdAt DESC")
+    @Query("SELECT e FROM EmailNotification e WHERE lower(trim(e.recipientEmail)) = lower(trim(:email)) ORDER BY e.createdAt DESC")
     List<EmailNotification> findByRecipientEmailOrderByCreatedAtDesc(@Param("email") String email);
     
     @Query("SELECT e FROM EmailNotification e WHERE e.recipientEmail = :email AND e.emailServiceId = :emailServiceId")
     List<EmailNotification> findByRecipientEmailAndEmailServiceId(@Param("email") String email, @Param("emailServiceId") String emailServiceId);
+    
+    @Query("SELECT COUNT(e) FROM EmailNotification e WHERE e.recipientEmail = :email AND e.emailStatus = :status")
+    long countByRecipientEmailAndEmailStatus(@Param("email") String email, @Param("status") EmailStatus status);
 }
 

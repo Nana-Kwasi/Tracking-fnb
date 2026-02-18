@@ -11,7 +11,9 @@ import com.fnb.tracking.dto.ldap.LdapUserDetails;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fnb.tracking.integration.LdapProxyClientService;
 import com.fnb.tracking.model.User;
+import com.fnb.tracking.model.EmailNotification;
 import com.fnb.tracking.repository.UserRepository;
+import com.fnb.tracking.repository.EmailNotificationRepository;
 import com.fnb.tracking.security.JwtUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,6 +46,9 @@ public class AuthService {
     
     @Autowired
     private UserRepository userRepository;
+    
+    @Autowired
+    private EmailNotificationRepository emailNotificationRepository;
     
     @Autowired
     private LogService logService;
@@ -156,29 +161,27 @@ public class AuthService {
                 // Continue with login even if search fails
             }
             
-            // Check users table to get role
-            String role = resolveRoleFromDatabase(fNumber);
-            logger.info("User role from database: {}", role);
+            // Generate temporary token with authId for 2FA verification
+            // This token will be used in verify2FA endpoint to complete authentication
+            Map<String, Object> tempClaims = new HashMap<>();
+            tempClaims.put("authId", authId);
+            tempClaims.put("fNumber", fNumber);
+            if (displayName != null) tempClaims.put("displayName", displayName);
+            if (commonName != null) tempClaims.put("commonName", commonName);
+            if (email != null) tempClaims.put("email", email);
+            if (location != null) tempClaims.put("location", location);
+            if (businessCategory != null) tempClaims.put("department", businessCategory);
+            if (manager != null) tempClaims.put("manager", manager);
             
-            // Generate final session JWT
-            Map<String, Object> sessionClaims = new HashMap<>();
-            sessionClaims.put("fNumber", fNumber);
-            sessionClaims.put("role", role);
-            if (displayName != null) sessionClaims.put("displayName", displayName);
-            if (commonName != null) sessionClaims.put("commonName", commonName);
-            if (email != null) sessionClaims.put("email", email);
-            if (location != null) sessionClaims.put("location", location);
-            if (businessCategory != null) sessionClaims.put("department", businessCategory);
-            if (manager != null) sessionClaims.put("manager", manager);
+            // Generate temporary token valid for 2FA verification (5 minutes)
+            String tempToken = jwtUtil.generateToken(tempClaims, fNumber.toUpperCase(), MFA_EXPIRY_MINUTES);
+            logger.info("Generated temporary token for 2FA verification (expires in {} minutes)", MFA_EXPIRY_MINUTES);
             
-            String finalToken = jwtUtil.generateToken(sessionClaims, fNumber.toUpperCase(), LOGIN_EXPIRY_MINUTES);
-            logger.info("Generated final session JWT token (expires in {} minutes)", LOGIN_EXPIRY_MINUTES);
-            
-            // Create final login response with LDAP metadata
+            // Return response indicating 2FA is required
             LoginResponse response = new LoginResponse();
-            response.setToken(finalToken);
+            response.setToken(tempToken);
             response.setFNumber(fNumber);
-            response.setRole(role);
+            response.setRole("PENDING_2FA"); // Indicates 2FA verification is required
             response.setDisplayName(displayName);
             response.setCommonName(commonName);
             response.setEmail(email);
@@ -186,30 +189,9 @@ public class AuthService {
             response.setDepartment(businessCategory);
             response.setManager(manager);
             
-            // Log successful login
-            try {
-                Optional<User> userOpt = userRepository.findByFNumber(fNumber);
-                if (userOpt.isPresent()) {
-                    User user = userOpt.get();
-                    logService.logAction(
-                        user.getId(),
-                        "LOGIN",
-                        "USER",
-                        user.getId(),
-                        String.format("User %s (%s) logged in successfully", displayName != null ? displayName : fNumber, fNumber),
-                        null
-                    );
-                    logger.info("Login action logged for user ID: {}", user.getId());
-                } else {
-                    logger.warn("User not found in database for F-Number: {}, cannot log login action", fNumber);
-                }
-            } catch (Exception e) {
-                logger.error("Failed to log login action: {}", e.getMessage(), e);
-            }
-            
-            logger.info("=== LOGIN SUCCESS - USER AUTHENTICATED ===");
-            logger.info("User authenticated: F-Number={}, Role={}, DisplayName={}, Email={}, Manager={}", 
-                fNumber, role, displayName, email, manager);
+            logger.info("=== LOGIN SUCCESS - 2FA VERIFICATION REQUIRED ===");
+            logger.info("User needs to verify 2FA: F-Number={}, DisplayName={}, Email={}", 
+                fNumber, displayName, email);
             return response;
         } catch (RuntimeException e) {
             logger.error("=== LOGIN ATTEMPT FAILED ===");
@@ -437,7 +419,7 @@ public class AuthService {
             logger.info("==========================");
             
             // Check users table to get role
-            String role = resolveRoleFromDatabase(fNumber);
+            String role = resolveRoleFromDatabase(fNumber, email);
             logger.info("User role from database: {}", role);
             
             // Generate final session JWT - ONLY after successful 2FA verification
@@ -501,8 +483,8 @@ public class AuthService {
         }
     }
     
-    private String resolveRoleFromDatabase(String fNumber) {
-        logger.info("Resolving role from database for F-Number: {}", fNumber);
+    private String resolveRoleFromDatabase(String fNumber, String email) {
+        logger.info("Resolving role from database for F-Number: {}, Email: {}", fNumber, email);
         
         // Default role if user not found in database
         String defaultRole = "NORMAL_USER";
@@ -515,6 +497,8 @@ public class AuthService {
         // Check if user exists in database
         Optional<User> userOpt = userRepository.findByFNumber(fNumber);
         
+        String role = defaultRole;
+        
         if (userOpt.isPresent()) {
             User user = userOpt.get();
             logger.info("User found in database - ID: {}, Role: {}, IsActive: {}", 
@@ -526,13 +510,31 @@ public class AuthService {
                 throw new RuntimeException("ACCOUNT_SUSPENDED");
             }
             
-            // Return role from database
-            logger.info("User is active, returning role: {}", user.getRole().name());
-            return user.getRole().name();
+            // Get role from database
+            role = user.getRole().name();
+            logger.info("User is active, role from database: {}", role);
         }
         
-        // User not found in database - return default role
-        logger.info("User not found in database, returning default role: {}", defaultRole);
-        return defaultRole;
+        // Check if user has pending email approvals (makes them a REVIEWER)
+        if (email != null && !email.isEmpty()) {
+            try {
+                long pendingCount = emailNotificationRepository.countByRecipientEmailAndEmailStatus(
+                    email, EmailNotification.EmailStatus.SENT
+                );
+                
+                if (pendingCount > 0) {
+                    logger.info("User {} has {} pending email approvals, assigning REVIEWER role", email, pendingCount);
+                    // If user is ADMIN, keep ADMIN, otherwise assign REVIEWER
+                    if (!"ADMIN".equals(role)) {
+                        role = "REVIEWER";
+                    }
+                }
+            } catch (Exception e) {
+                logger.warn("Error checking pending approvals for email {}: {}", email, e.getMessage());
+            }
+        }
+        
+        logger.info("Final resolved role: {}", role);
+        return role;
     }
 }
