@@ -33,6 +33,10 @@ public class SecurityConfig {
                 .requestMatchers("/project-tracker/api/auth/**", "/api/auth/**").permitAll()
                 .requestMatchers("/project-tracker/api/files/view/**", "/project-tracker/api/files/download/**", 
                                  "/api/files/view/**", "/api/files/download/**").permitAll()
+                .requestMatchers("/", "/project-tracker/", "/project-tracker/**", 
+                                 "/assets/**", "/Images/**", "/index.html",
+                                 "/dashboard", "/projects", "/logs", "/approvals", 
+                                 "/reports", "/users", "/login", "/project/**", "/user/**").permitAll()
                 .anyRequest().authenticated()
             );
         

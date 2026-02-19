@@ -6,6 +6,7 @@ import com.fnb.tracking.dto.StatusUpdateDTO;
 import com.fnb.tracking.model.Project;
 import com.fnb.tracking.model.StatusHistory;
 import com.fnb.tracking.model.User;
+import com.fnb.tracking.repository.EmailNotificationRepository;
 import com.fnb.tracking.repository.ProjectRepository;
 import com.fnb.tracking.repository.StatusHistoryRepository;
 import com.fnb.tracking.repository.UserRepository;
@@ -49,6 +50,9 @@ public class ProjectService {
     
     @Autowired
     private StatusHistoryRepository statusHistoryRepository;
+    
+    @Autowired
+    private EmailNotificationRepository emailNotificationRepository;
     
     @Autowired
     private NotificationService notificationService;
@@ -548,6 +552,10 @@ public class ProjectService {
                 .collect(Collectors.toList());
         }
         dto.setAttachments(attachmentDTOs);
+        
+        // Count email approvals for this project
+        Long emailApprovalsCount = emailNotificationRepository.countByProjectId(project.getId());
+        dto.setEmailApprovalsCount(emailApprovalsCount != null ? emailApprovalsCount.intValue() : 0);
         
         return dto;
     }

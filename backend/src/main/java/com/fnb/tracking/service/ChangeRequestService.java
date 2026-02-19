@@ -8,6 +8,7 @@ import com.fnb.tracking.model.Project;
 import com.fnb.tracking.model.StatusHistory;
 import com.fnb.tracking.model.User;
 import com.fnb.tracking.repository.ChangeRequestRepository;
+import com.fnb.tracking.repository.EmailNotificationRepository;
 import com.fnb.tracking.repository.NotificationRepository;
 import com.fnb.tracking.repository.ProjectRepository;
 import com.fnb.tracking.repository.StatusHistoryRepository;
@@ -56,6 +57,9 @@ public class ChangeRequestService {
     
     @Autowired
     private NotificationRepository notificationRepository;
+    
+    @Autowired
+    private EmailNotificationRepository emailNotificationRepository;
     
     @Autowired
     private NotificationService notificationService;
@@ -401,6 +405,10 @@ public class ChangeRequestService {
                 .collect(Collectors.toList());
         }
         dto.setAttachments(attachmentDTOs);
+        
+        // Count email approvals for this change request
+        Long emailApprovalsCount = emailNotificationRepository.countByChangeRequestId(changeRequest.getId());
+        dto.setEmailApprovalsCount(emailApprovalsCount != null ? emailApprovalsCount.intValue() : 0);
         
         return dto;
     }

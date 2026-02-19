@@ -29,6 +29,7 @@ public class ProjectDTO {
     private String rejectionReason;
     private String updatedBy;
     private LocalDateTime statusUpdatedAt;
+    private Integer emailApprovalsCount;
     
     public ProjectDTO() {}
     
@@ -83,4 +84,6 @@ public class ProjectDTO {
     public void setStatusUpdatedAt(LocalDateTime statusUpdatedAt) { this.statusUpdatedAt = statusUpdatedAt; }
     public String getNotificationEmail() { return notificationEmail; }
     public void setNotificationEmail(String notificationEmail) { this.notificationEmail = notificationEmail; }
+    public Integer getEmailApprovalsCount() { return emailApprovalsCount; }
+    public void setEmailApprovalsCount(Integer emailApprovalsCount) { this.emailApprovalsCount = emailApprovalsCount; }
 }

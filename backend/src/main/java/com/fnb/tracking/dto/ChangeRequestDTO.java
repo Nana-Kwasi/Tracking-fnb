@@ -23,6 +23,7 @@ public class ChangeRequestDTO {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<AttachmentDTO> attachments;
+    private Integer emailApprovalsCount;
     
     public ChangeRequestDTO() {}
     
@@ -65,4 +66,6 @@ public class ChangeRequestDTO {
     public void setAttachments(List<AttachmentDTO> attachments) { this.attachments = attachments; }
     public String getNotificationEmail() { return notificationEmail; }
     public void setNotificationEmail(String notificationEmail) { this.notificationEmail = notificationEmail; }
+    public Integer getEmailApprovalsCount() { return emailApprovalsCount; }
+    public void setEmailApprovalsCount(Integer emailApprovalsCount) { this.emailApprovalsCount = emailApprovalsCount; }
 }
